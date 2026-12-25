@@ -65,7 +65,7 @@ test("База, права и покупки", async () => {
     );
     assert.equal(
       state.products.filter((row) => row.kind === "coupon").length,
-      9,
+      18,
     );
     await assert.rejects(
       run({ ...req, request: crypto.randomUUID() }),
@@ -88,9 +88,10 @@ test("База, права и покупки", async () => {
     assert.equal(state.wallets[0].balance, 5);
     await send("credit", { title: "Старание", amount: 3 });
     assert.equal(state.wallets[0].balance, 8);
-    await assert.rejects(send("buy", { data: ["coupon0", "pet0"] }));
+    await assert.rejects(send("buy", { data: ["coupon1", "pet0"] }));
     assert.equal((await run({ op: "read" })).purchases.length, 0);
-    await send("buy", { data: ["coupon0"] });
+    await send("credit", { title: "Занятие", amount: 12 });
+    await send("buy", { data: ["coupon1"] });
     const id = state.purchases[0].id;
     await send("use", { id });
     await assert.rejects(send("use", { id }));
@@ -160,7 +161,7 @@ test("База, права и покупки", async () => {
     await send("cart", { id: "pet1" });
     assert.equal(state.wallets[0].balance, 80);
     await send("archive");
-    await assert.rejects(send("buy", { data: ["coupon2"] }), /архива/);
+    await assert.rejects(send("buy", { data: ["topic"] }), /архива/);
     await send("archive");
     await send("event", {
       data: { ...state.events.find((e) => e.id === "wheel"), active: true },
@@ -168,6 +169,44 @@ test("База, права и покупки", async () => {
     await send("wheel", { amount: 4 });
     assert.equal(state.wallets[0].balance, 84);
     await send("restore", { data: state, student: undefined });
+    const previous = structuredClone(state);
+    previous.categories = previous.categories.filter((c) => c.id !== "cat10");
+    previous.products = previous.products.filter((p) => p.category !== "cat10");
+    previous.products.push({
+      ...previous.products.find((p) => p.id === "coupon1"),
+      id: "coupon0",
+      name: "Суперподсказка",
+    });
+    Object.assign(
+      previous.products.find((p) => p.id === "coupon1"),
+      { name: "Сам себе режиссёр", price: 5 },
+    );
+    Object.assign(
+      previous.products.find((p) => p.id === "gift10"),
+      { price: 100 },
+    );
+    await send("restore", { data: previous, student: undefined });
+    assert.equal(
+      state.products.find((p) => p.id === "coupon0").availability,
+      "archived",
+    );
+    for (const p of seed().products.filter((p) =>
+      ["gift", "coupon"].includes(p.kind),
+    )) {
+      const actual = state.products.find((a) => a.id === p.id);
+      assert.equal(actual.price, p.price, p.id);
+      assert.equal(actual.name, p.name, p.id);
+    }
+    assert.deepEqual(
+      state.purchases.find((p) => p.id === id),
+      previous.purchases.find((p) => p.id === id),
+    );
+    await send("product", {
+      data: { ...state.products.find((p) => p.id === "coupon1"), price: 29 },
+    });
+    await send("restore", { data: state, student: undefined });
+    assert.equal(state.products.find((p) => p.id === "coupon1").price, 29);
+    assert.equal(state.purchases.find((p) => p.id === id).price, 15);
     const before = state;
     await assert.rejects(
       send("restore", {

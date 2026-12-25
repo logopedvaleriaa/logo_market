@@ -41,6 +41,7 @@ import { House as Room } from "./House";
 import { Admin, Manage, AdminDialog, Settings as Preferences } from "./Admin";
 import { Bank, BankDialog } from "./Bank";
 import { Shop, ShopDialog, Savings, Orders } from "./Shop";
+import { Play } from "./Games";
 const screens: Record<string, () => React.JSX.Element> = {
   home: Home,
   market: Shop,
@@ -470,6 +471,8 @@ function Workspace({ db, update }: { db: State; update: (s: State) => void }) {
               <Modal title="Завершить показ?">
                 <button onClick={toggle}>Вернуться в режим логопеда</button>
               </Modal>
+            ) : action === "launch" || action === "play" ? (
+              <Play />
             ) : action === "settings" ? (
               <Preferences sound={audio} muted={muted} reduce={motionMode} />
             ) : ["goal", "save", "take", "cart", "buy", "prize"].includes(

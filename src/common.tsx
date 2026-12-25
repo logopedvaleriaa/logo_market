@@ -9,7 +9,7 @@ import {
 import { X, Check, Star } from "lucide-react";
 import { motion, animate } from "framer-motion";
 import type { State, Command, Product, Student, Wallet } from "./model";
-import { colors, thresholds, catalogOrder, studio } from "./model";
+import { colors, thresholds, catalogOrder } from "./model";
 export const pages = [
   "ЛогоМаркет",
   "ЛогоБанк",
@@ -45,7 +45,7 @@ export const uid = () => crypto.randomUUID();
 export function path(id: string) {
   return /^data:image\/(png|webp|jpeg);base64,/.test(id)
     ? id
-    : /^(tiles|pets|stuff|extra|hero|rooms|house|zoom)\d+$/.test(id)
+    : /^(tiles|pets|stuff|extra|hero|rooms|house|zoom|reward)\d+$/.test(id)
       ? "./art/" + id + ".webp" + (id.startsWith("rooms") ? "?v=2" : "")
       : "./art/tiles12.webp";
 }
@@ -310,7 +310,7 @@ export function selectData(db: State, s: Student) {
         p.availability === "active" &&
         (!p.season || db.events.some((e) => e.id === p.season && e.active)),
     )
-    .sort(catalogOrder(studio(s)));
+    .sort(catalogOrder());
   const product = (id: string) => db.products.find((p) => p.id === id)!;
   const inv = mine(db.inventory).map((i) => ({
     ...i,

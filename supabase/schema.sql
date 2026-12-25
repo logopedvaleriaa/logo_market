@@ -69,6 +69,56 @@ begin
  update products set image='extra11' where id='coupon4' and image='extra8';
  update medals set image='extra11' where id='adventure' and image='extra8';
  update medals set image='tiles9' where id='album' and image='tiles3';
+ -- Однократное обновление витрины. Купленные билеты, цены чеков и товары с пользовательскими названиями остаются прежними.
+ if exists(select from products) and not exists(select from categories where id='cat10') then
+   insert into categories values('cat10',case when exists(select from categories where name='Игры на занятии') then 'Игры на занятии · ЛогоМаркет' else 'Игры на занятии' end);
+   update products p set availability='archived' from (values
+   ('coupon0','Суперподсказка'),
+   ('coupon2','Золотой билет'),
+   ('coupon3','Повелитель игр'),
+   ('coupon4','Тайное приключение'),
+   ('coupon5','Игровые 5 минут'),
+   ('coupon7','Выбираю всё'),
+   ('gift8','Набор игровых карточек по интересам')
+   ) as retired(id,name) where p.id=retired.id and p.name=retired.name;
+   insert into products(id,name,description,price,image,category,kind,availability,featured)
+   select t.id,t.name,t.description,t.price,t.image,t.category,t.kind,'active',t.featured from (values
+   ('coupon1','Я выбираю','Выбери одну игру на занятии — «Крестики-нолики», «Мемори» или «Что пропало?».',15,'reward14','cat0','coupon',true,'Сам себе режиссёр'),
+   ('coupon6','Сегодня я логопед','Поменяемся ролями. Ты даёшь мне задание и проверяешь, как я справилась.',20,'reward15','cat0','coupon',false,'Сегодня я логопед'),
+   ('topic','Моя любимая тема','Выбери тему следующего занятия. Например, динозавры, море или спорт.',25,'reward16','cat0','coupon',false,null),
+   ('coupon8','Занятие моей мечты','Выбери тему, персонажей и игры следующего занятия.',50,'reward17','cat0','coupon',false,'Занятие моей мечты'),
+   ('game-cross','Крестики-нолики','Сыграй против логопеда. Собери три знака в ряд.',15,'reward0','cat10','coupon',false,null),
+   ('game-memory','Мемори','Переворачивай карточки и найди все пары.',15,'reward1','cat10','coupon',true,null),
+   ('game-who','Угадай, кто я','Задавай вопросы и угадай, кого загадал логопед.',20,'reward2','cat10','coupon',false,null),
+   ('game-missing','Что пропало?','Запомни картинки и угадай, что исчезло.',15,'reward3','cat10','coupon',false,null),
+   ('game-ships','Морской бой','Выбирайте клетки по очереди. Кто первым найдёт три корабля?',30,'reward4','cat10','coupon',false,null),
+   ('game-detail','Угадай по фрагменту','Узнай предмет или персонажа по маленькой детали.',20,'reward5','cat10','coupon',false,null),
+   ('game-facts','Правда или ложь','Проверь, каким удивительным фактам можно верить.',20,'reward6','cat10','coupon',false,null),
+   ('game-draw','Нарисуй и угадай','Рисуйте по очереди и угадывайте рисунки друг друга.',25,'reward7','cat10','coupon',false,null),
+   ('game-room','Тайная комната','Найди спрятанные вещи и разгадай загадки.',35,'reward8','cat10','coupon',true,null),
+   ('game-wheel','Колесо испытаний','Крути колесо и выполняй весёлые задания.',25,'reward9','cat10','coupon',false,null),
+   ('game-quiz','Викторина по интересам','Выбери любимую тему и ответь на вопросы.',40,'reward10','cat10','coupon',false,null),
+   ('game-maze','Побег из лабиринта','Проложи путь к выходу из зелёного лабиринта.',35,'reward11','cat10','coupon',false,null),
+   ('game-duel','Битва с логопедом','Сыграйте на внимательность. Кто заметит больше отличий?',30,'reward12','cat10','coupon',false,null),
+   ('game-quest','Секретный квест','Пройди историю с загадками и отыщи сокровище.',50,'reward13','cat10','coupon',false,null),
+   ('gift0','Именная раскраска','Раскраска с твоим именем и любимыми героями.',25,'reward18','cat5','gift',false,'Именная раскраска'),
+   ('gift3','Персональная открытка','Открытка с иллюстрацией и пожеланием для тебя.',30,'reward19','cat6','gift',false,'Именная открытка'),
+   ('gift1','Обои для телефона или планшета','Выбери сюжет и цвета для своего экрана.',35,'reward20','cat5','gift',false,'Персональные обои для телефона или планшета'),
+   ('gift2','Собственный набор наклеек','Придумай тему и получи свой лист наклеек для печати.',40,'reward21','cat5','gift',false,'Набор наклеек для печати'),
+   ('gift4','Персональный постер','Плакат для твоей комнаты на любимую тему.',50,'reward22','cat6','gift',false,'Персональный постер'),
+   ('gift5','Персонаж по описанию ребёнка','Опиши героя, а я превращу его в иллюстрацию.',50,'reward23','cat6','gift',false,'Цифровой персонаж по твоему описанию'),
+   ('gift6','Персональный комикс','Твоё приключение в картинках и диалогах.',75,'reward24','cat6','gift',false,'Персональный комикс'),
+   ('gift7','Сказка про ученика','Ты в главной роли. Выбери, где начнётся твоя история.',80,'reward25','cat6','gift',false,'Сказка с тобой в главной роли'),
+   ('board','Персональная настольная игра для печати','Игровое поле и правила на твою любимую тему.',100,'reward26','cat6','gift',false,null),
+   ('gift9','Индивидуальная интерактивная игра','Я создам для тебя отдельную игру с твоими героями.',150,'reward27','cat6','gift',false,'Игра специально для тебя'),
+   ('gift10','Настоящий подарок от логопеда','Заранее договоримся о подарке с родителями.',200,'reward28','cat7','gift',false,'Настоящий подарок от логопеда')
+   ) as t(id,name,description,price,image,category,kind,featured,old_name)
+   where not exists(select from products prev where prev.id=t.id and (prev.name is distinct from t.old_name or prev.kind<>t.kind))
+   on conflict(id) do update set name=excluded.name,description=excluded.description,price=excluded.price,
+     image=case when products.image like 'data:%' then products.image else excluded.image end,category=excluded.category;
+   update wallets w set reached=(case when w.separate then w.savings else w.balance end)>=p.price
+   from products p where p.id=w.goal;
+ end if;
 end$$;
 select lm.update_legacy_catalog();
 update control set revision=revision+1 where revision>0;

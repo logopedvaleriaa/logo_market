@@ -54,13 +54,20 @@ try {
   await click("Магазин");
   assert.equal(
     await page.locator(".product h3").first().innerText(),
-    "Сам себе режиссёр",
+    "Я выбираю",
   );
-  await buy("Суперподсказка", 3);
+  await buy("Сегодня я логопед", 20);
   await click("Покупки");
   await click("Активировать");
   await click("Подтвердить");
   await page.getByText("Использован", { exact: true }).waitFor();
+  for (let i = 0; i < 2; i++) {
+    await click("Мой мир");
+    await click("Начислить");
+    await click("+10 LC");
+    await click("Начислить", dlg);
+    await dlg.waitFor({ state: "hidden" });
+  }
   await buy("Дракончик", 20);
   await click("Покупки");
   await click(
@@ -177,9 +184,9 @@ try {
   await click("Магазин");
   assert.equal(
     await page.locator(".product h3").first().innerText(),
-    "Занятие моей мечты",
+    "Я выбираю",
   );
-  assert.equal(await page.locator(".shelfTitle").count(), 2);
+  assert.equal(await page.locator(".shelfTitle").count(), 4);
   assert.equal(
     await page
       .locator(".product")
@@ -197,10 +204,10 @@ try {
   await click("Кабинет логопеда");
   await page.getByText("Миша", { exact: true }).first().click();
   await click("Магазин");
-  for (const name of ["Суперподсказка", "Золотой билет"]) {
+  for (const name of ["Стол", "Диван"]) {
     await page
       .locator(".product")
-      .filter({ hasText: name })
+      .filter({ has: page.getByRole("heading", { name, exact: true }) })
       .locator('[title="В корзину"]')
       .click();
     await page
@@ -210,10 +217,10 @@ try {
       .waitFor();
   }
   await click("Корзина · 2");
-  assert.match(await dlg.innerText(), /Итого · 10 LC/);
-  assert.match(await dlg.innerText(), /Доступно · 25 LC/);
+  assert.match(await dlg.innerText(), /Итого · 13 LC/);
+  assert.match(await dlg.innerText(), /Доступно · 28 LC/);
   await click("Перейти к покупке");
-  await click("Подтвердить · 10 LC");
+  await click("Подтвердить · 13 LC");
   await title("Электронная квитанция");
   assert.equal(await dlg.locator(".receipt").count(), 2);
   await close();

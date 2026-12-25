@@ -1,0 +1,229 @@
+dialog:has(.play) {
+  width: min(690px, 94%);
+}
+.play [hidden] {
+  display: none;
+}
+.play .stack {
+  align-items: center;
+  text-align: center;
+}
+.play button:not(.link) {
+  min-height: 40px;
+}
+.play .stack > button:not(.link) {
+  min-width: 55%;
+}
+.play button:disabled {
+  opacity: 0.54;
+}
+.playboard,
+.labyrinth {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  width: min(100%, 414px);
+}
+.playboard.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 360px);
+}
+.playboard.five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 9px;
+  gap: 4px;
+}
+.playboard > div,
+.play .playboard button,
+.play .labyrinth button {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  font-size: clamp(14px, 2.4vw, 20px);
+  background: #f6ead7;
+  border-radius: 13px;
+  color: #94683b;
+}
+.playboard.five button {
+  font-size: 0.84rem;
+  border-radius: 9px;
+  background: #d9ecf4;
+  color: #30687e;
+}
+.play .playboard button:disabled {
+  opacity: 1;
+}
+.play .five button:disabled {
+  opacity: 0.6;
+}
+.playboard img,
+.labyrinth img {
+  position: absolute;
+  object-fit: contain;
+}
+.playboard button svg,
+.playboard > div svg {
+  width: 63%;
+  height: 63%;
+  stroke-width: 2.6;
+}
+.play button.matched,
+.win {
+  background: #e2eccb;
+  color: #45592d;
+}
+.playboard button.discard {
+  opacity: 0.2;
+  filter: grayscale(1);
+}
+.fleets {
+  width: 100%;
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+}
+.fleets > div {
+  flex: 1;
+}
+.win {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 750;
+  border-radius: 16px;
+  padding: 12px;
+}
+.win svg {
+  flex-shrink: 0;
+}
+.peek {
+  width: min(62%, 270px);
+  aspect-ratio: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background: #e8f3fb;
+  border-radius: 24px;
+}
+.peek img {
+  max-width: none;
+  flex: none;
+}
+.play canvas,
+.riddle {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 0 0 2px #e6d9c6;
+  touch-action: none;
+  cursor: crosshair;
+}
+.riddle {
+  aspect-ratio: 1.5;
+  position: relative;
+  background-size: cover;
+}
+.play .riddle button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  width: 12%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 3px #45211d7a);
+}
+.play .riddle button:hover {
+  filter: drop-shadow(0 0 4px white);
+}
+.taskwheel {
+  position: relative;
+  margin: 16px 0;
+}
+.taskwheel > div {
+  width: 212px;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    #ffdaa3 60deg,
+    #c7e5d7 60deg 120deg,
+    #fbd0c2 120deg 180deg,
+    #e1daff 180deg 240deg,
+    #f9df86 240deg 300deg,
+    #bddced 300deg
+  );
+  border: 6px solid #fff;
+  box-shadow:
+    0 4px 14px #b58b5444,
+    0 0 0 2px #e4be69;
+  border-radius: 50%;
+  transition: transform 1.4s cubic-bezier(0.15, 0.72, 0.15, 1);
+  display: grid;
+  place-items: center;
+}
+.taskwheel b {
+  position: absolute;
+  font-family: var(--heading);
+}
+.taskwheel:before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 13px);
+  border: 13px solid transparent;
+  border-top: 28px solid #cb6947;
+  z-index: 1;
+}
+.labyrinth {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  outline: 6px solid #728749;
+  margin: 8px;
+}
+.play .labyrinth button {
+  border-radius: 0;
+  opacity: 1;
+}
+.play .labyrinth button:not(:disabled) {
+  background: #fff8db;
+  box-shadow: inset 0 0 0 2px #e3b94e;
+  border-radius: 8px;
+}
+.play .labyrinth .hedge {
+  background: #80965a;
+  box-shadow:
+    inset 2px 3px 4px #98ae70,
+    inset -2px -3px 4px #617844;
+}
+.play .labyrinth .trail {
+  background: #ffdf8a;
+}
+@media (max-width: 550px) {
+  .play .row {
+    justify-content: center;
+  }
+  .fleets:has(.five) {
+    flex-direction: column;
+    max-width: 225px;
+  }
+  .fleets {
+    gap: 9px;
+  }
+  .playboard.three {
+    gap: 4px;
+  }
+  .playboard.three button {
+    border-radius: 8px;
+  }
+  .play .riddle button {
+    width: 14%;
+  }
+}

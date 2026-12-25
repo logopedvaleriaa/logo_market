@@ -1,3 +1,4 @@
+import { gameTicket } from "./Games";
 import { Fragment, useState } from "react";
 import {
   Heart,
@@ -25,8 +26,12 @@ import {
   shortDate,
   StarTitle,
 } from "./common";
-import { type Product, status } from "./model";
+import { type Product, status, shelf, shelfTitles } from "./model";
 import { motion } from "framer-motion";
+const categoryOrder = (id: string) => {
+  const index = ["cat0", "cat10", "cat5", "cat6", "cat7"].indexOf(id);
+  return index < 0 ? 5 : index;
+};
 const filters = [
   "Все товары",
   "Могу купить сейчас",
@@ -107,11 +112,13 @@ export function Shop() {
           onChange={(e) => category(e.target.value)}
         >
           <option value="">Все категории</option>
-          {db.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          {db.categories
+            .toSorted((a, b) => categoryOrder(a.id) - categoryOrder(b.id))
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
         </select>
         <select
           aria-label="Сортировка"
@@ -140,18 +147,11 @@ export function Shop() {
           <Fragment key={p.id}>
             {sort === "default" &&
               !cat &&
-              ((index === 0 || goods[index - 1].kind !== p.kind) &&
-              p.kind === "coupon" ? (
-                <h3 className="shelfTitle">Что выбрать на занятии?</h3>
-              ) : index > 0 &&
-                p.kind !== "coupon" &&
-                goods[index - 1].kind === "coupon" ? (
-                <h3 className="shelfTitle">Подарки, питомцы и обустройство</h3>
-              ) : null)}
+              (!index || shelf(goods[index - 1]) !== shelf(p)) && (
+                <h3 className="shelfTitle">{shelfTitles[shelf(p)]}</h3>
+              )}
             <article key={p.id} className="panel product">
-              <div
-                className={"productImage tone" + (db.products.indexOf(p) % 8)}
-              >
+              <div className={"productImage tone" + (index % 8)}>
                 <Art id={p.image} size={135} />
                 <button
                   className="round"
@@ -612,9 +612,17 @@ export function Orders() {
               >
                 Квитанция
               </button>
+              {o.status === "ready" && gameTicket(o) && (
+                <button
+                  className="primary"
+                  onClick={() => show("launch", { id: o.id })}
+                >
+                  Сыграть
+                </button>
+              )}
               {!present && (
                 <>
-                  {o.status === "ready" && (
+                  {o.status === "ready" && !gameTicket(o) && (
                     <button
                       className="primary"
                       onClick={() => show("use", { id: o.id })}
