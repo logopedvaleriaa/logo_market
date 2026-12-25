@@ -59,6 +59,8 @@ alter table lm.students add column if not exists house_style smallint check (hou
 alter table lm.students drop constraint if exists house_complete;
 alter table lm.students add constraint house_complete check ((house_name is null)=(house_style is null));
 alter table lm.room add column if not exists zone smallint not null default 0 check (zone between 0 and 4);
+-- Размер принадлежит экземпляру вещи, даже когда она убрана из комнаты.
+alter table lm.inventory add column if not exists scale_pct smallint not null default 100 check (scale_pct between 50 and 160);
 
 create or replace function lm.update_legacy_catalog() returns void language plpgsql set search_path=pg_catalog,lm as $$
 begin
@@ -129,6 +131,9 @@ begin
  if jsonb_typeof(doc->'room')='array' then
    doc:=jsonb_set(doc,'{room}',coalesce((select jsonb_agg('{"zone":0}'::jsonb||r) from jsonb_array_elements(doc->'room') r),'[]'::jsonb));
  end if;
+ if jsonb_typeof(doc->'inventory')='array' then
+   doc:=jsonb_set(doc,'{inventory}',coalesce((select jsonb_agg('{"scale_pct":100}'::jsonb||r) from jsonb_array_elements(doc->'inventory') r),'[]'::jsonb));
+ end if;
  delete from students; delete from products; delete from categories; delete from albums; delete from medals; delete from settings; delete from events;
  foreach t in array lm.names() loop
  if jsonb_typeof(doc->t) is distinct from 'array' then raise exception 'Повреждён раздел %',t; end if;
@@ -173,7 +178,7 @@ begin
  values(s,item,r.id,label,r.image,r.kind,cost,case r.kind when 'coupon' then 'ready' when 'gift' then 'pending' else 'bought' end) returning id into p;
  perform lm.post(s,case when free then 'gift' else 'buy' end,label,-cost,null,p);
  if r.kind not in ('gift','coupon') then
- insert into inventory values(p,s,r.id);
+ insert into inventory(id,student,product) values(p,s,r.id);
  if r.kind='pet' then
  insert into pets(id,nickname) values(p,r.name);
  update students set favorite=coalesce(favorite,p) where id=s;
@@ -305,16 +310,21 @@ begin
    raise exception 'Выберите стиль и укажите название дома';
  end if;
  update students set house_name=trim(title),house_style=n where id=s;
- when 'pet','favorite','place','remove' then
+ when 'pet','favorite','place','remove','resize' then
  if not exists(select from inventory where student=s and id=key::uuid) then raise exception 'Объект не найден'; end if;
  if op='pet' then update pets set nickname=title,accessories=f where id=key::uuid;
  elsif op='favorite' then update students set favorite=key::uuid where id=s and exists(select from pets where id=key::uuid);
  elsif op='remove' then delete from room where id=key::uuid;
  else
    if not exists(select from pets where id=key::uuid) and not exists(select from furniture where id=key::uuid) then raise exception 'Выберите питомца, мебель или игрушку'; end if;
-   if (f->>'zone')::int>0 and st.house_style is null then raise exception 'Сначала создайте дом'; end if;
-   insert into room(id,x,y,zone) values(key::uuid,(f->>'x')::numeric,(f->>'y')::numeric,coalesce((f->>'zone')::int,0))
-   on conflict(id) do update set x=excluded.x,y=excluded.y,zone=excluded.zone;
+   if op='resize' then
+     if n is null or n not between 50 and 160 then raise exception 'Выберите размер от 50 до 160 процентов'; end if;
+     update inventory set scale_pct=n where id=key::uuid and student=s;
+   else
+     if (f->>'zone')::int>0 and st.house_style is null then raise exception 'Сначала создайте дом'; end if;
+     insert into room(id,x,y,zone) values(key::uuid,(f->>'x')::numeric,(f->>'y')::numeric,coalesce((f->>'zone')::int,0))
+     on conflict(id) do update set x=excluded.x,y=excluded.y,zone=excluded.zone;
+   end if;
  end if;
  else raise exception 'Неизвестная операция';
  end case;

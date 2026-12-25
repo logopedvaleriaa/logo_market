@@ -142,6 +142,7 @@
   border-radius: 24%;
 }
 .house-zone .placed.picked {
+  z-index: 1;
   outline: 2px dashed #fff;
   box-shadow: 0 0 0 3px #93692b80;
 }
@@ -174,14 +175,114 @@
   padding: 4px 10px;
 }
 .picked-item {
-  background: #fff9eb;
-  padding: 12px;
-  gap: 6px;
-  border-radius: 15px;
+  margin-top: 12px;
+  padding: 12px 16px 14px;
+  background: #fff;
+  border: var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
 }
-.picked-item .round {
-  height: 30px;
-  width: 30px;
+.size-heading,
+.size-controls,
+.size-actions,
+.size-controls label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.size-heading {
+  justify-content: space-between;
+}
+.size-heading .round {
+  width: 32px;
+  height: 32px;
+}
+.size-controls {
+  margin: 5px 0 8px;
+}
+.size-controls label {
+  flex-direction: row;
+  color: var(--muted);
+}
+.size-controls label b {
+  color: var(--ink);
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+.size-controls input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  accent-color: var(--olive);
+  cursor: pointer;
+  background: transparent center / 100% 7px no-repeat;
+  touch-action: pan-y;
+}
+.size-controls input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 24px;
+  width: 24px;
+  background: var(--olive);
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #5a3c2a52;
+}
+.size-controls input::-moz-range-thumb {
+  height: 18px;
+  width: 18px;
+  background: var(--olive);
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #5a3c2a52;
+}
+.size-controls .round {
+  background: #eff3df;
+  color: #536536;
+}
+.size-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.size-actions button,
+.restore-size {
+  padding: 10px 12px;
+  font-size: 0.83rem;
+}
+.restore-size svg {
+  width: 16px;
+}
+@media (max-width: 550px) {
+  .picked-item {
+    padding: 10px 12px;
+  }
+  .size-controls {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr auto;
+    gap: 4px 10px;
+  }
+  .size-controls label {
+    grid-column: 1/3;
+  }
+  .size-controls input[type="range"] {
+    grid-column: 2/4;
+  }
+  .restore-size {
+    grid-row: 1;
+    grid-column: 3/5;
+    justify-self: end;
+    padding: 7px 10px;
+  }
+  .size-actions button {
+    font-size: 0.77rem;
+    padding: 10px 8px;
+  }
+  .size-actions {
+    justify-content: space-between;
+    gap: 4px;
+  }
 }
 @media (max-width: 960px) {
   .house.layoutHouse {

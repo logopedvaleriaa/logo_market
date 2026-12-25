@@ -79,7 +79,12 @@ export type State = {
     created: string;
     id: string;
   }[];
-  inventory: { id: string; student: string; product: string }[];
+  inventory: {
+    id: string;
+    student: string;
+    product: string;
+    scale_pct: number;
+  }[];
   pets: { id: string; nickname: string; accessories: string[] }[];
   furniture: { id: string }[];
   room: { id: string; x: number; y: number; zone: number }[];

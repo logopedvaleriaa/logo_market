@@ -6,8 +6,11 @@ import {
   Check,
   ChefHat,
   House as HouseIcon,
+  Minus,
   Paintbrush,
   PawPrint,
+  Plus,
+  RotateCcw,
   Store,
   ToyBrick,
   X,
@@ -39,7 +42,7 @@ type Item = Context["inv"][number];
 type Spot = typeof single;
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, v));
-const size = (i: Item, zone: number) =>
+const baseWidth = (i: Item, zone: number) =>
   zone === 0
     ? 20
     : i.goods.kind === "pet"
@@ -49,6 +52,17 @@ const size = (i: Item, zone: number) =>
         : ["decor0", "decor1", "decor4"].includes(i.product)
           ? 31
           : 22;
+const minScale = 50;
+const maxScale = 160;
+// x and y describe the original-size centre. Resize from the floor up,
+// keeping the anchor intact when a wall temporarily limits the position.
+function geometry(item: Item, room: Spot, scale: number) {
+  const width = baseWidth(item, room.id);
+  const baseHalfHeight = (width * room.w) / (2 * room.h);
+  const dx = (width * scale) / 200;
+  const dy = (baseHalfHeight * scale) / 100;
+  return { dx, dy, rise: dy - baseHalfHeight };
+}
 const roomBounds = (room: Spot) => ({
   left: (room.x / 1536) * 100 + "%",
   top: (room.y / 1024) * 100 + "%",
@@ -167,6 +181,9 @@ export function House() {
   const [zone, zoom] = useState<number | null>(null);
   const [editing, edit] = useState(false);
   const [selection, pick] = useState("");
+  const [draft, setDraft] = useState<{ id: string; scale: number } | null>(
+    null,
+  );
   const [filter, tab] = useState("all");
   const drag = useRef<{
     id: string;
@@ -191,6 +208,19 @@ export function House() {
   const pets = new Map(db.pets.map((p) => [p.id, p.nickname]));
   const label = (i: Item) => pets.get(i.id) || i.goods.name;
   const selected = choices.find((i) => i.id === selection);
+  const scaleOf = (item: Item) =>
+    draft?.id === item.id ? draft.scale : (item.scale_pct ?? 100);
+  const scale = selected ? scaleOf(selected) : 100;
+  async function resize(value: number) {
+    if (!selected || busy) return;
+    const id = selected.id;
+    const next = clamp(value, minScale, maxScale);
+    if (next !== selected.scale_pct) {
+      setDraft({ id, scale: next });
+      await send({ op: "resize", id, amount: next }, "");
+    }
+    setDraft(null);
+  }
   const inHouse = choices.filter(
     (i) => i.goods.kind === "pet" && !!spots.get(i.id)?.zone,
   );
@@ -207,6 +237,7 @@ export function House() {
   }
   function resetPick() {
     pick("");
+    setDraft(null);
     preview(null);
     drag.current = null;
   }
@@ -227,10 +258,13 @@ export function House() {
     clientY: number,
   ) {
     const rect = node.getBoundingClientRect();
-    const dx = size(item, room.id) / 2;
-    const dy = (dx * rect.width) / rect.height;
+    const { dx, dy, rise } = geometry(item, room, scaleOf(item));
     const x = clamp((100 * (clientX - rect.x)) / rect.width, dx, 100 - dx);
-    const y = clamp((100 * (clientY - rect.y)) / rect.height, dy, 100 - dy);
+    const y = clamp(
+      clamp((100 * (clientY - rect.y)) / rect.height, dy, 100 - dy) + rise,
+      0,
+      100,
+    );
     const ok = await send(
       { op: "place", id: item.id, data: { x, y, zone: room.id } },
       label(item) + " · " + room.title,
@@ -399,6 +433,7 @@ export function House() {
                   .sort((a, b) => spots.get(a.id)!.y - spots.get(b.id)!.y)
                   .map((i) => {
                     const pos = spots.get(i.id)!;
+                    const { dx, dy, rise } = geometry(i, r, scaleOf(i));
                     return (
                       <button
                         key={i.id}
@@ -409,9 +444,9 @@ export function House() {
                           "placed " + (selection === i.id ? "picked" : "")
                         }
                         style={{
-                          left: pos.x + "%",
-                          top: pos.y + "%",
-                          width: size(i, r.id) + "%",
+                          left: clamp(pos.x, dx, 100 - dx) + "%",
+                          top: clamp(pos.y - rise, dy, 100 - dy) + "%",
+                          width: 2 * dx + "%",
                           opacity: ghost?.item.id === i.id ? 0.25 : 1,
                         }}
                         onPointerDown={(e) => start(e, i)}
@@ -434,22 +469,116 @@ export function House() {
               </div>
             ))}
           </div>
-          <div className="room-guide">
-            {!old && (
-              <b>
-                <PawPrint size={17} /> В доме · {inHouse.length}
-              </b>
-            )}
-            <span>
-              {selected
-                ? "Выбери место для «" + label(selected) + "»"
-                : old
+          {selected ? (
+            <section className="picked-item" aria-label="Настройка размера">
+              <div className="size-heading">
+                <b>{label(selected)}</b>
+                <button
+                  aria-label="Отменить выбор"
+                  className="round"
+                  onClick={resetPick}
+                >
+                  <X />
+                </button>
+              </div>
+              <div className="size-controls">
+                <label htmlFor="item-size">
+                  Размер <b>{scale}%</b>
+                </label>
+                <button
+                  className="round"
+                  aria-label="Уменьшить"
+                  disabled={busy || scale <= minScale}
+                  onClick={() => resize(scale - 10)}
+                >
+                  <Minus />
+                </button>
+                <input
+                  type="range"
+                  id="item-size"
+                  aria-label="Размер предмета"
+                  aria-valuetext={scale + "%"}
+                  min={minScale}
+                  max={maxScale}
+                  step={5}
+                  value={scale}
+                  aria-busy={busy}
+                  style={{
+                    backgroundImage: `linear-gradient(to right, var(--olive) ${((scale - minScale) * 100) / (maxScale - minScale)}%, #eee7d8 0)`,
+                  }}
+                  onPointerCancel={() => setDraft(null)}
+                  onChange={(e) => {
+                    if (busy) return;
+                    const value = e.currentTarget.valueAsNumber;
+                    setDraft(
+                      value === selected.scale_pct
+                        ? null
+                        : { id: selected.id, scale: value },
+                    );
+                  }}
+                  ref={(node) => {
+                    if (!node) return;
+                    // React reports each input as onChange. The native change
+                    // event commits once, including keyboard and touch edits.
+                    const commit = () => void resize(node.valueAsNumber);
+                    node.addEventListener("change", commit);
+                    return () => node.removeEventListener("change", commit);
+                  }}
+                />
+                <button
+                  className="round"
+                  aria-label="Увеличить"
+                  disabled={busy || scale >= maxScale}
+                  onClick={() => resize(scale + 10)}
+                >
+                  <Plus />
+                </button>
+                <button
+                  className="restore-size"
+                  aria-label="Вернуть исходный размер"
+                  title="Вернуть исходный размер"
+                  disabled={busy || scale === 100}
+                  onClick={() => resize(100)}
+                >
+                  <RotateCcw /> 100%
+                </button>
+              </div>
+              <div className="size-actions">
+                {spots.has(selected.id) ? (
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      if (await send({ op: "remove", id: selected.id }))
+                        resetPick();
+                    }}
+                  >
+                    Убрать в инвентарь
+                  </button>
+                ) : (
+                  <small>Теперь выбери место в комнате</small>
+                )}
+                <button className="primary" disabled={busy} onClick={resetPick}>
+                  <Check />
+                  Готово
+                </button>
+              </div>
+            </section>
+          ) : (
+            <div className="room-guide">
+              {!old && (
+                <b>
+                  <PawPrint size={17} /> В доме · {inHouse.length}
+                </b>
+              )}
+              <span>
+                {old
                   ? "Выбери предмет в инвентаре"
                   : zoomed
                     ? "Перетащи предмет или нажми на фон, чтобы увидеть весь дом"
                     : "Нажми на комнату, чтобы рассмотреть её поближе"}
-            </span>
-          </div>
+              </span>
+            </div>
+          )}
         </div>
         <section className="panel stack stock">
           <div className="line">
@@ -506,36 +635,11 @@ export function House() {
                     : "Здесь появятся мебель и игрушки."}
                 </p>
               )}
-              {selected ? (
-                <div className="stack picked-item">
-                  <div className="line">
-                    <b>{label(selected)}</b>
-                    <button
-                      aria-label="Отменить выбор"
-                      className="round"
-                      onClick={resetPick}
-                    >
-                      <X />
-                    </button>
-                  </div>
-                  <p>Нажми на нужное место в комнате.</p>
-                  {spots.has(selected.id) && (
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        if (await send({ op: "remove", id: selected.id }))
-                          resetPick();
-                      }}
-                    >
-                      Убрать в инвентарь
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p>
-                  Выбери жителя или предмет, затем нажми на место в комнате.
-                </p>
-              )}
+              <p>
+                {selected
+                  ? "Нажми на место в комнате, чтобы разместить выбранный предмет."
+                  : "Выбери жителя или предмет, чтобы изменить размер или место в комнате."}
+              </p>
             </>
           ) : (
             <>

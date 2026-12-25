@@ -108,8 +108,14 @@ test("База, права и покупки", async () => {
     delete old.students[0].house_style;
     delete old.students[0].house_name;
     delete old.room[0].zone;
+    delete old.inventory[0].scale_pct;
     await send("restore", { data: old, student: undefined });
     assert.equal(state.room[0].zone, 0);
+    assert.equal(state.inventory[0].scale_pct, 100);
+    await assert.rejects(send("resize", { id: pet, amount: 49 }), /размер/);
+    await assert.rejects(send("resize", { id: pet, amount: 161 }), /размер/);
+    await send("resize", { id: pet, amount: 135 });
+    assert.equal(state.inventory[0].scale_pct, 135);
     await assert.rejects(
       send("place", { id: pet, data: { zone: 2, x: 23, y: 76 } }),
       /создайте дом/,
@@ -121,6 +127,7 @@ test("База, права и покупки", async () => {
     await send("house", { title: "У моря", amount: 1 });
     await send("restore", { data: state, student: undefined });
     assert.equal(state.students[0].house_style, 1);
+    assert.equal(state.inventory[0].scale_pct, 135);
     assert.equal(state.students[0].house_name, "У моря");
     assert.deepEqual(state.room, [{ id: pet, zone: 2, x: 23, y: 76 }]);
     await assert.rejects(
@@ -131,6 +138,7 @@ test("База, права и покупки", async () => {
     assert.equal(state.room[0].zone, 4);
     await send("remove", { id: pet });
     assert.equal(state.room.length, 0);
+    assert.equal(state.inventory[0].scale_pct, 135);
     await send("place", { id: pet, data: { zone: 3, x: 66, y: 75 } });
     await send("refund", { id: pet });
     assert.equal(state.room.length, 0);
@@ -226,9 +234,29 @@ test("База, права и покупки", async () => {
       },
     });
     assert.equal(state.wallets.find((w) => w.student !== student).balance, 0);
+    const other = state.students.find((row) => row.id !== student).id;
+    await send("gift", { student: other, data: ["decor0"] });
+    await send("gift", { student: other, data: ["decor0"] });
+    const copies = state.inventory.filter((row) => row.student === other);
+    await assert.rejects(
+      send("resize", { id: copies[0].id, amount: 160 }),
+      /не найден/,
+    );
+    await send("resize", { student: other, id: copies[0].id, amount: 160 });
+    assert.equal(
+      state.inventory.find((row) => row.id === copies[1].id).scale_pct,
+      100,
+    );
+    assert.equal(
+      state.inventory.find((row) => row.id === copies[0].id).scale_pct,
+      160,
+    );
     await send("delete");
     assert.equal(state.students.length, 1);
-    assert.equal(state.operations.length, 0);
+    assert.equal(
+      state.operations.filter((row) => row.student === student).length,
+      0,
+    );
     await send("restore", { data: before, student: undefined });
     assert.equal(state.students[0].id, student);
   } finally {

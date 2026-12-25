@@ -88,6 +88,115 @@ try {
     }
     await click("Весь дом");
   }
+  await click("Гостиная");
+  await page.locator(".stock-item").filter({ hasText: "Растение" }).click();
+  const surface = page.locator('[data-zone="4"]');
+  const plant = page.locator('.placed[title="Растение"]');
+  const slider = page.getByRole("slider", { name: "Размер предмета" });
+  const saved = async (n) => {
+    await page.waitForFunction((value) => {
+      const input = document.querySelector("#item-size");
+      return (
+        input &&
+        input.getAttribute("aria-busy") === "false" &&
+        input.valueAsNumber === value
+      );
+    }, n);
+  };
+  const inBounds = async () => {
+    assert.ok(
+      await plant.evaluate((el) => {
+        const a = el.getBoundingClientRect(),
+          b = el.parentElement.getBoundingClientRect();
+        return (
+          a.left >= b.left - 1 &&
+          a.right <= b.right + 1 &&
+          a.top >= b.top - 1 &&
+          a.bottom <= b.bottom + 1
+        );
+      }),
+    );
+  };
+  const rect = await surface.boundingBox();
+  await surface.click({ position: { x: 18, y: rect.height - 18 } });
+  await plant.click();
+  await saved(100);
+  const width = (await plant.boundingBox()).width;
+  await click("Увеличить");
+  await saved(110);
+  assert.ok(Math.abs((await plant.boundingBox()).width - width * 1.1) < 1);
+  await inBounds();
+  await click("Уменьшить");
+  await saved(100);
+  await slider.press("ArrowRight");
+  await saved(105);
+  const track = await slider.boundingBox();
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + track.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width - 1, y, { steps: 10 });
+  assert.ok(Math.abs((await plant.boundingBox()).width - width * 1.6) < 1);
+  await page.mouse.up();
+  await saved(160);
+  await inBounds();
+  assert.ok(await page.getByRole("button", { name: "Увеличить" }).isDisabled());
+  await click("Стиль дома");
+  await click("Дом у моря");
+  await click("Сохранить изменения");
+  await scene("house1");
+  await page.reload();
+  await plant.click();
+  await saved(160);
+  await click("Кухня");
+  await page.locator('[data-zone="3"]').click();
+  await plant.click();
+  await saved(160);
+  await click("Убрать в инвентарь");
+  await plant.waitFor({ state: "detached" });
+  await click("Моя комната");
+  await page.locator(".stock-item").filter({ hasText: "Растение" }).click();
+  await saved(160);
+  await page.locator('[data-zone="0"]').click();
+  await plant.click();
+  await saved(160);
+  await click("Вернуть исходный размер");
+  await saved(100);
+  await slider.press("Home");
+  await saved(50);
+  await inBounds();
+  await click("Вернуть исходный размер");
+  await saved(100);
+  await click("Увеличить");
+  await saved(110);
+  await page.locator(".toast").waitFor({ state: "hidden" });
+  if (process.env.SIZE_PREVIEW)
+    await page.screenshot({
+      path: process.env.SIZE_PREVIEW,
+      animations: "disabled",
+      fullPage: true,
+      scale: "css",
+    });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await inBounds();
+    assert.ok(
+      await page
+        .locator(".picked-item")
+        .evaluate(
+          (el) =>
+            el.clientWidth >= el.scrollWidth &&
+            document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+    );
+    assert.ok((await slider.boundingBox()).width > 80);
+  }
+  await click("Уменьшить");
+  await saved(100);
+  await click("Готово");
+  await slider.waitFor({ state: "hidden" });
+  console.log(
+    "Проверены размер, границы комнаты, сохранение, перенос, возврат из инвентаря и сброс.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     engine.name(),
