@@ -20,7 +20,7 @@ import {
   date,
   today,
 } from "./common";
-import { cards, types, type Operation } from "./model";
+import { cards, types, type Operation, stickerLabel } from "./model";
 export function Lines({
   rows,
   admin = false,
@@ -283,18 +283,19 @@ export function Bank() {
   );
 }
 export function BankDialog() {
-  const { db, s, wallet: w, pop, send, present, busy } = useApp();
+  const { db, s, count, wallet: w, pop, send, present, busy } = useApp();
   const reasons = db.settings.find((t) => t.id === "rules")!.data;
   const [amount, change] = useState(
-    pop.name === "adjust" ? String(w?.balance) : "1",
+    pop.name === "adjust"
+      ? String(w?.balance)
+      : pop.name === "setStickers"
+        ? String(count)
+        : "1",
   );
   const [mode, choose] = useState(pop.name),
     [reason, select] = useState(reasons.reasons[0]);
-  const [album, setAlbum] = useState(pop.id || "base");
-  const [image, setImage] = useState(
-    db.albums.find((a) => a.id === album)?.image || "tiles9",
-  );
-  const sticker = ["sticker", "import"].includes(mode);
+  const sticker = mode === "sticker" || mode === "setStickers";
+  const totalMode = mode === "setStickers";
   if (mode === "receipt")
     return (
       <Modal title="Электронная квитанция">
@@ -357,13 +358,7 @@ export function BankDialog() {
   }
   return (
     <Modal
-      title={
-        mode === "adjust"
-          ? "Установить баланс"
-          : mode === "import"
-            ? "Перенести наклейки"
-            : "Начислить · " + s.name
-      }
+      title={mode === "adjust" ? "Установить баланс" : "Начислить · " + s.name}
     >
       <form
         onSubmit={(e) => {
@@ -373,120 +368,126 @@ export function BankDialog() {
             {
               op: mode,
               amount: Number(amount),
-              title: sticker
-                ? "Полученные наклейки"
-                : String(f.get("other") || reason),
+              title: sticker ? undefined : String(f.get("other") || reason),
               comment: f.get("comment"),
-              id: album,
-              image,
-              confirmed: f.has("confirmed"),
             },
             mode === "adjust"
               ? "Баланс обновлён"
               : sticker
-                ? "Наклейки в альбоме!"
+                ? "Наклейки обновлены"
                 : "Логокоины начислены!",
           );
         }}
       >
-        {!["adjust", "import"].includes(mode) && (
-          <div className="chips">
-            {["sticker", "credit", "bonus"].map((m, i) => (
+        {mode !== "adjust" && (
+          <div className="chips rewardModes">
+            {["credit", "bonus", "sticker"].map((m, i) => (
               <button
                 type="button"
-                className={mode === m ? "active" : ""}
+                className={
+                  m === mode || (m === "sticker" && sticker) ? "active" : ""
+                }
                 key={m}
-                onClick={() => choose(m)}
+                onClick={() => {
+                  choose(m);
+                  change("1");
+                }}
               >
-                {["Наклейки", "Логокоины", "Бонус"][i]}
+                {["Логокоины", "Бонус", "Наклейки"][i]}
               </button>
             ))}
           </div>
         )}
+        {sticker && (
+          <>
+            <div className="row">
+              <Art id="tiles9" />
+              <b>Сейчас · {stickerLabel(count)}</b>
+            </div>
+            <div className="row">
+              {["sticker", "setStickers"].map((m, i) => (
+                <button
+                  type="button"
+                  key={m}
+                  className={mode === m ? "active" : ""}
+                  onClick={() => {
+                    choose(m);
+                    change(i ? String(count) : "1");
+                  }}
+                >
+                  {i ? "Указать итог" : "Добавить"}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <label>
           {sticker
-            ? "Количество наклеек"
+            ? totalMode
+              ? "Всего наклеек"
+              : "Новых наклеек"
             : mode === "adjust"
               ? "Новый баланс, LC"
               : "Сумма, LC"}
           <input
             type="number"
-            min={mode === "adjust" ? 0 : 1}
+            min={mode === "adjust" || totalMode ? 0 : 1}
             max={1000000}
             required
             value={amount}
             onChange={(e) => change(e.target.value)}
           />
         </label>
-        {!["adjust", "import"].includes(mode) && (
+        {mode !== "adjust" && !totalMode && (
           <div className="row">
-            {reasons.quick.map((n) => (
+            {(sticker ? [1, 3, 5, 10] : reasons.quick).map((n) => (
               <button type="button" key={n} onClick={() => change(String(n))}>
-                +{n} LC
+                +{n}
+                {sticker ? "" : " LC"}
               </button>
             ))}
           </div>
         )}
         {sticker ? (
-          <>
-            <label>
-              Альбом
-              <select
-                value={album}
-                onChange={(e) => {
-                  setAlbum(e.target.value);
-                  setImage(
-                    db.albums.find((a) => a.id === e.target.value)!.image,
-                  );
-                }}
-              >
-                {db.albums.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Picture value={image} change={setImage} />
-            {mode === "import" ? (
-              <label className="row">
-                <input type="checkbox" name="confirmed" />
-                Также начислить {amount} LC за старые наклейки
-              </label>
-            ) : (
-              <p>1 наклейка = 1 LC</p>
-            )}
-          </>
+          <p>
+            После сохранения ·{" "}
+            {stickerLabel((totalMode ? 0 : count) + Number(amount))}. Баланс
+            останется {w.balance} LC.
+          </p>
         ) : (
-          mode !== "adjust" && (
-            <>
-              <label>
-                Причина
-                <select value={reason} onChange={(e) => select(e.target.value)}>
-                  {reasons.reasons.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </label>
-              {reason === "Другая причина" && (
-                <input name="other" placeholder="Укажите причину" required />
-              )}
-            </>
-          )
+          <>
+            {mode !== "adjust" && (
+              <>
+                <label>
+                  Причина
+                  <select
+                    value={reason}
+                    onChange={(e) => select(e.target.value)}
+                  >
+                    {reasons.reasons.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                </label>
+                {reason === "Другая причина" && (
+                  <input name="other" placeholder="Укажите причину" required />
+                )}
+              </>
+            )}
+            <label>
+              Комментарий
+              <input name="comment" maxLength={240} />
+            </label>
+          </>
         )}
-        <label>
-          Комментарий
-          <input name="comment" maxLength={240} />
-        </label>
         <button className="primary" disabled={busy}>
           {mode === "adjust"
             ? "Установить"
-            : mode === "import"
-              ? "Перенести"
+            : sticker
+              ? "Сохранить наклейки"
               : "Начислить"}
         </button>
       </form>
     </Modal>
   );
 }
-import { Picture } from "./common";

@@ -287,8 +287,7 @@ function Workspace({ db, update }: { db: State; update: (s: State) => void }) {
   const point = document
     .querySelector("[data-wallet]")
     ?.getBoundingClientRect();
-  const flying =
-    ["credit", "sticker", "bonus", "refund"].includes(effect) && point;
+  const flying = ["credit", "bonus", "refund"].includes(effect) && point;
   if (!s && present)
     return (
       <main className="loading">
@@ -480,7 +479,7 @@ function Workspace({ db, update }: { db: State; update: (s: State) => void }) {
                 "credit",
                 "sticker",
                 "adjust",
-                "import",
+                "setStickers",
                 "receipt",
                 "refund",
                 "use",
@@ -526,7 +525,7 @@ function Workspace({ db, update }: { db: State; update: (s: State) => void }) {
                 <Art
                   size={i % 3 ? 28 : 40}
                   id={
-                    effect === "sticker" && i % 2
+                    effect === "sticker"
                       ? "tiles9"
                       : effect === "award"
                         ? "tiles15"

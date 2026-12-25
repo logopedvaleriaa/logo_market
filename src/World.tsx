@@ -23,20 +23,39 @@ import {
   Picture,
   uid,
 } from "./common";
-import { colors, interiors, levels, thresholds } from "./model";
+import {
+  colors,
+  interiors,
+  levels,
+  thresholds,
+  studio,
+  stickerLabel,
+} from "./model";
 import { Dream } from "./Shop";
 import { Count, pages, routes } from "./common";
 export function Home() {
   const { s, wallet, count, go, show, present, db, inv, awards } = useApp();
+  const older = studio(s);
   const l = level(count),
     pet = db.pets.find((p) => p.id === s.favorite);
-  const bg = inv.find((i) => i.product === s.style.background)?.goods.image;
+  const bg =
+    s.style.background === "studio"
+      ? "hero1"
+      : s.style.background === "meadow"
+        ? "hero0"
+        : inv.find((i) => i.product === s.style.background)?.goods.image;
   return (
     <>
-      <section className="hero" style={{ backgroundColor: s.color }}>
+      <section
+        className={older ? "hero studio" : "hero"}
+        style={{ backgroundColor: s.color }}
+      >
         <div
           className="landscape"
-          style={{ backgroundImage: 'url("' + path(bg || "hero0") + '")' }}
+          style={{
+            backgroundImage:
+              'url("' + path(bg || (older ? "hero1" : "hero0")) + '")',
+          }}
         />
         <div className="heroData">
           <button className="level" onClick={() => go("awards")}>
@@ -64,7 +83,7 @@ export function Home() {
             ))}
           </div>
           {!present ? (
-            <button className="primary earn" onClick={() => show("sticker")}>
+            <button className="primary earn" onClick={() => show("credit")}>
               <Plus size={21} /> Начислить
             </button>
           ) : (
@@ -87,7 +106,7 @@ export function Home() {
                 key={t}
                 onClick={() => go(routes[i])}
               >
-                <Art id={"tiles" + i} size={105} />
+                <Art id={i === 3 ? "tiles9" : "tiles" + i} size={105} />
                 <strong>{t}</strong>
               </motion.button>
             ))}
@@ -130,69 +149,94 @@ export function Home() {
   );
 }
 export function Album() {
-  const { stickers, db, show, present, count } = useApp();
-  const [id, pick] = useState("base"),
-    album = db.albums.find((a) => a.id === id)!;
-  const rows = stickers
-    .filter((r) => r.album === id)
-    .sort((a, b) => b.created.localeCompare(a.created));
-  const n = rows.reduce((t, r) => t + r.amount, 0);
+  const { count, show, present, stickers } = useApp();
+  const l = level(count);
+  const [selected, select] = useState<number>();
+  const last = Math.max(0, Math.ceil(count / 30) - 1);
+  const page = Math.min(last, selected ?? last);
+  const first = page * 30;
   return (
     <>
       <Heading
         action={
           !present && (
             <div className="row">
-              <button onClick={() => show("album")}>Новый альбом</button>
-              <button onClick={() => show("import", { id })}>Перенести</button>
-              <button
-                className="primary"
-                onClick={() => show("sticker", { id })}
-              >
-                <Plus /> Наклейки
+              <button onClick={() => show("setStickers")}>
+                Указать общее число
+              </button>
+              <button className="primary" onClick={() => show("sticker")}>
+                <Plus /> Добавить наклейки
               </button>
             </div>
           )
         }
       >
-        ЛогоАльбом · {count}
+        Мои наклейки
       </Heading>
-      <div className="scroll">
-        {db.albums.map((a) => (
-          <button
-            key={a.id}
-            onClick={() => pick(a.id)}
-            className={a.id === id ? "active" : ""}
-          >
-            <Art id={a.image} size={39} />
-            {a.name}
-          </button>
-        ))}
-      </div>
-      <div className="panel paper">
+      <section className="panel paper stack">
         <div className="line">
-          <h2>{album.name}</h2>
+          <h2>{stickerLabel(count)}</h2>
           <b>
-            {n} / {album.target}
+            Уровень {l + 1} · {levels[l]}
           </b>
         </div>
-        <Bar n={n} max={album.target} />
-        <div className="stickers">
-          {rows.map((r) =>
-            Array.from({ length: Math.min(r.amount, 30) }, (_, i) => (
+        <div
+          className="stickers"
+          aria-label="Одна звёздочка за каждую наклейку"
+        >
+          {Array.from({ length: 30 }, (_, i) =>
+            first + i < count ? (
               <motion.div
-                key={r.id + i}
-                initial={{ scale: 1.55, rotate: 20, opacity: 0 }}
-                animate={{ scale: 1, rotate: ((i % 3) - 1) * 8, opacity: 1 }}
+                key={first + i}
+                initial={{ opacity: 0, scale: 1.35, rotate: 12 }}
+                animate={{ opacity: 1, scale: 1, rotate: ((i % 3) - 1) * 6 }}
               >
-                <Art id={r.image} size={87} />
-                {i === 29 && r.amount > 30 && <b>+{r.amount - 30}</b>}
+                <Art id="tiles9" size="100%" />
               </motion.div>
-            )),
+            ) : (
+              <Star key={"empty" + i} strokeWidth={1.2} aria-hidden />
+            ),
           )}
         </div>
-        {!n && <Empty art={album.image}>Здесь будут твои наклейки</Empty>}
-      </div>
+        {last > 0 && (
+          <div className="line">
+            <button disabled={page === 0} onClick={() => select(page - 1)}>
+              Назад
+            </button>
+            <b>
+              {first + 1}–{Math.min(count, first + 30)} из {count}
+            </b>
+            <button disabled={page === last} onClick={() => select(page + 1)}>
+              Дальше
+            </button>
+          </div>
+        )}
+        {l < 5 && (
+          <div>
+            <Bar n={count} max={thresholds[l + 1]} />
+            <small>
+              До следующего уровня · {stickerLabel(thresholds[l + 1] - count)}
+            </small>
+          </div>
+        )}
+      </section>
+      {!present && (
+        <>
+          <Heading>Последние изменения</Heading>
+          {[...stickers]
+            .sort((a, b) => b.created.localeCompare(a.created))
+            .slice(0, 10)
+            .map((row) => (
+              <div key={row.id} className="panel line">
+                <span>{shortDate(row.created)}</span>
+                <b>
+                  {row.amount > 0 ? "+" : ""}
+                  {row.amount}
+                </b>
+              </div>
+            ))}
+        </>
+      )}
     </>
   );
 }
@@ -218,7 +262,7 @@ export function Awards() {
         </h3>
         <Bar n={count} max={thresholds[l + 1] || 100} />
         <small>
-          {count} наклеек{" "}
+          {stickerLabel(count)}{" "}
           {l < 5 ? "· следующий уровень от " + thresholds[l + 1] : ""}
         </small>
       </div>
@@ -235,7 +279,7 @@ export function Awards() {
                   : [
                       "Первая наклейка",
                       "10 наклеек",
-                      "Заполни альбом",
+                      "30 наклеек",
                       "Купи награду",
                       "Заведи друга",
                       "Укрась комнату",
@@ -378,7 +422,10 @@ export function Pets() {
       </div>
       <div className="split">
         <div className="scene" ref={scene}>
-          <img src={path("rooms" + s.interior)} alt="Домик" />
+          <img
+            src={path("rooms" + (s.interior === 4 ? 5 : s.interior))}
+            alt="Домик"
+          />
           <motion.button
             key={jump}
             className="pet"
@@ -475,16 +522,19 @@ export function House() {
       <Heading
         action={
           <select
-            value={s.interior}
+            value={s.interior === 4 ? 5 : s.interior}
             onChange={(e) =>
               send({ op: "interior", amount: Number(e.target.value) })
             }
           >
-            {interiors.map((name, i) => (
-              <option value={i} key={i}>
-                {name}
-              </option>
-            ))}
+            {interiors.map(
+              (name, i) =>
+                i !== 4 && (
+                  <option value={i} key={i}>
+                    {name}
+                  </option>
+                ),
+            )}
           </select>
         }
       >
@@ -513,7 +563,10 @@ export function House() {
             pick("");
           }}
         >
-          <img src={path("rooms" + s.interior)} alt={interiors[s.interior]} />
+          <img
+            src={path("rooms" + (s.interior === 4 ? 5 : s.interior))}
+            alt={interiors[s.interior]}
+          />
           {here
             .sort(
               (a, b) =>
@@ -585,7 +638,7 @@ export function WorldDialog() {
   const [avatar, select] = useState(s?.avatar),
     [color, tint] = useState(s?.color),
     [style, custom] = useState(s?.style || {});
-  const [image, change] = useState(pop.name === "album" ? "tiles3" : "tiles15");
+  const [image, change] = useState("tiles15");
   const [angle, spin] = useState(0);
   if (pop.name === "wheel")
     return (
@@ -718,7 +771,9 @@ export function WorldDialog() {
             hat: ["Аксессуар", "Без аксессуара", "Бантик", "Шляпка"],
             background: [
               "Фон кабинета",
+              "По настройкам профиля",
               "Солнечный луг",
+              "Творческая студия",
               ...inv
                 .filter((i) => i.goods.kind === "background")
                 .map((i) => i.goods.name),
@@ -730,6 +785,8 @@ export function WorldDialog() {
               hat: ["", "extra0", "extra2"],
               background: [
                 "",
+                "meadow",
+                "studio",
                 ...inv
                   .filter((i) => i.goods.kind === "background")
                   .map((i) => i.product),
@@ -763,7 +820,6 @@ export function WorldDialog() {
       </Modal>
     );
   const titles: Record<string, string> = {
-    album: "Новый альбом",
     medal: "Новое достижение",
     diary: "Запись о победе",
     category: "Новая категория",
@@ -796,21 +852,7 @@ export function WorldDialog() {
             maxLength={200}
           />
         )}
-        {pop.name === "album" && (
-          <label>
-            Сколько наклеек собрать
-            <input
-              required
-              type="number"
-              min={1}
-              name="amount"
-              defaultValue={10}
-            />
-          </label>
-        )}
-        {["medal", "album"].includes(pop.name) && (
-          <Picture value={image} change={change} />
-        )}
+        {pop.name === "medal" && <Picture value={image} change={change} />}
         <button className="primary" disabled={busy}>
           {pop.name === "award" ? "Наградить" : "Сохранить"}
         </button>

@@ -9,12 +9,12 @@ import {
 import { X, Check, Star } from "lucide-react";
 import { motion, animate } from "framer-motion";
 import type { State, Command, Product, Student, Wallet } from "./model";
-import { colors, thresholds } from "./model";
+import { colors, thresholds, catalogOrder, studio } from "./model";
 export const pages = [
   "ЛогоМаркет",
   "ЛогоБанк",
   "ЛогоКопилка",
-  "ЛогоАльбом",
+  "Мои наклейки",
   "ЛогоДом",
   "ЛогоПитомцы",
   "Мои покупки",
@@ -304,11 +304,13 @@ export function selectData(db: State, s: Student) {
   const mine = <T extends { student: string }>(rows: T[]) =>
     rows.filter((r) => r.student === s?.id);
   const wallet = mine(db.wallets)[0] as Wallet;
-  const available = db.products.filter(
-    (p) =>
-      p.availability === "active" &&
-      (!p.season || db.events.some((e) => e.id === p.season && e.active)),
-  );
+  const available = db.products
+    .filter(
+      (p) =>
+        p.availability === "active" &&
+        (!p.season || db.events.some((e) => e.id === p.season && e.active)),
+    )
+    .sort(catalogOrder(studio(s)));
   const product = (id: string) => db.products.find((p) => p.id === id)!;
   const inv = mine(db.inventory).map((i) => ({
     ...i,

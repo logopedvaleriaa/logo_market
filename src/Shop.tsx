@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   Heart,
   ShoppingCart,
@@ -69,15 +69,17 @@ export function Shop() {
         p.featured || p.season,
       ][filter],
   );
-  goods.sort((a, b) =>
-    sort === "asc"
-      ? a.price - b.price
-      : sort === "desc"
-        ? b.price - a.price
-        : sort === "near"
-          ? Math.max(0, a.price - w.balance) - Math.max(0, b.price - w.balance)
-          : Number(b.featured) - Number(a.featured),
-  );
+  if (sort !== "default")
+    goods.sort((a, b) =>
+      sort === "asc"
+        ? a.price - b.price
+        : sort === "desc"
+          ? b.price - a.price
+          : sort === "near"
+            ? Math.max(0, a.price - w.balance) -
+              Math.max(0, b.price - w.balance)
+            : Number(b.featured) - Number(a.featured),
+    );
   return (
     <>
       <Heading
@@ -116,7 +118,7 @@ export function Shop() {
           value={sort}
           onChange={(e) => order(e.target.value)}
         >
-          <option value="default">Сначала новинки</option>
+          <option value="default">Сначала выбор на занятии</option>
           <option value="asc">Сначала дешевле</option>
           <option value="desc">Сначала дороже</option>
           <option value="near">Ближе к цели</option>
@@ -134,81 +136,98 @@ export function Shop() {
         ))}
       </div>
       <div className="products">
-        {goods.map((p) => (
-          <article key={p.id} className="panel product">
-            <div className={"productImage tone" + (db.products.indexOf(p) % 8)}>
-              <Art id={p.image} size={135} />
-              <button
-                className="round"
-                aria-label="Избранное"
-                onClick={() =>
-                  send(
-                    { op: "wish", id: p.id },
-                    listed(p)
-                      ? "Убрано из избранного"
-                      : "Добавлено в избранное",
-                  )
-                }
+        {goods.map((p, index) => (
+          <Fragment key={p.id}>
+            {sort === "default" &&
+              !cat &&
+              ((index === 0 || goods[index - 1].kind !== p.kind) &&
+              p.kind === "coupon" ? (
+                <h3 className="shelfTitle">Что выбрать на занятии?</h3>
+              ) : index > 0 &&
+                p.kind !== "coupon" &&
+                goods[index - 1].kind === "coupon" ? (
+                <h3 className="shelfTitle">Подарки, питомцы и обустройство</h3>
+              ) : null)}
+            <article key={p.id} className="panel product">
+              <div
+                className={"productImage tone" + (db.products.indexOf(p) % 8)}
               >
-                <Heart fill={listed(p) ? "#eb8678" : "none"} color="#d76c60" />
-              </button>
-              <button
-                className="round"
-                aria-label="Моя мечта"
-                onClick={() => show("goal", { id: p.id })}
-              >
-                <Star fill={w.goal === p.id ? "#efbd4a" : "none"} />
-              </button>
-            </div>
-            <h3>{p.name}</h3>
-            <p>
-              {p.description}
-              {p.prize && " · Внутри — " + product(p.prize).name}
-            </p>
-            <div className="line">
-              <Money n={p.price} />
-              {owns(p) && (
-                <small>
-                  <Check size={14} /> Куплено
-                </small>
-              )}
-            </div>
-            <Progress n={w.balance} max={p.price} />
-            <div className="row">
-              <button
-                className="primary grow"
-                onClick={() =>
-                  w.balance >= p.price
-                    ? show("buy", { ids: [p.id] })
-                    : show("goal", { id: p.id })
-                }
-              >
-                {w.balance >= p.price ? "Купить" : "Копить"}
-              </button>
-              <button
-                className={listed(p, "cart") ? "active" : ""}
-                title="В корзину"
-                onClick={() =>
-                  send(
-                    { op: "cart", id: p.id },
-                    listed(p, "cart")
-                      ? "Убрано из корзины"
-                      : "Добавлено в корзину",
-                  )
-                }
-              >
-                <ShoppingCart size={18} />
-              </button>
-              {!present && (
+                <Art id={p.image} size={135} />
                 <button
-                  title={"Подарить · " + s.name}
-                  onClick={() => show("buy", { ids: [p.id], free: true })}
+                  className="round"
+                  aria-label="Избранное"
+                  onClick={() =>
+                    send(
+                      { op: "wish", id: p.id },
+                      listed(p)
+                        ? "Убрано из избранного"
+                        : "Добавлено в избранное",
+                    )
+                  }
                 >
-                  <Gift size={18} />
+                  <Heart
+                    fill={listed(p) ? "#eb8678" : "none"}
+                    color="#d76c60"
+                  />
                 </button>
-              )}
-            </div>
-          </article>
+                <button
+                  className="round"
+                  aria-label="Моя мечта"
+                  onClick={() => show("goal", { id: p.id })}
+                >
+                  <Star fill={w.goal === p.id ? "#efbd4a" : "none"} />
+                </button>
+              </div>
+              <h3>{p.name}</h3>
+              <p>
+                {p.description}
+                {p.prize && " · Внутри — " + product(p.prize).name}
+              </p>
+              <div className="line">
+                <Money n={p.price} />
+                {owns(p) && (
+                  <small>
+                    <Check size={14} /> Куплено
+                  </small>
+                )}
+              </div>
+              <Progress n={w.balance} max={p.price} />
+              <div className="row">
+                <button
+                  className="primary grow"
+                  onClick={() =>
+                    w.balance >= p.price
+                      ? show("buy", { ids: [p.id] })
+                      : show("goal", { id: p.id })
+                  }
+                >
+                  {w.balance >= p.price ? "Купить" : "Копить"}
+                </button>
+                <button
+                  className={listed(p, "cart") ? "active" : ""}
+                  title="В корзину"
+                  onClick={() =>
+                    send(
+                      { op: "cart", id: p.id },
+                      listed(p, "cart")
+                        ? "Убрано из корзины"
+                        : "Добавлено в корзину",
+                    )
+                  }
+                >
+                  <ShoppingCart size={18} />
+                </button>
+                {!present && (
+                  <button
+                    title={"Подарить · " + s.name}
+                    onClick={() => show("buy", { ids: [p.id], free: true })}
+                  >
+                    <Gift size={18} />
+                  </button>
+                )}
+              </div>
+            </article>
+          </Fragment>
         ))}
       </div>
       {!goods.length && <Empty>По этим условиям наград пока нет</Empty>}

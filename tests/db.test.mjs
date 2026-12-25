@@ -57,12 +57,37 @@ test("База, права и покупки", async () => {
       request: crypto.randomUUID(),
     };
     await send("sticker", req);
-    assert.equal((await run(req)).wallets[0].balance, 8);
+    assert.equal((await run(req)).wallets[0].balance, 5);
+    assert.equal(state.operations.length, 1);
+    assert.equal(
+      state.stickers.reduce((sum, row) => sum + row.amount, 0),
+      6,
+    );
+    assert.equal(
+      state.products.filter((row) => row.kind === "coupon").length,
+      9,
+    );
     await assert.rejects(
       run({ ...req, request: crypto.randomUUID() }),
       /изменились/,
     );
-    await send("import", { id: "base", image: "tiles9", amount: 8 });
+    await send("import", {
+      id: "base",
+      image: "tiles9",
+      amount: 8,
+      confirmed: true,
+    });
+    assert.equal(state.wallets[0].balance, 5);
+    await send("setStickers", { amount: 0 });
+    assert.equal(
+      state.stickers.reduce((sum, row) => sum + row.amount, 0),
+      0,
+    );
+    await assert.rejects(send("setStickers", { amount: -1 }));
+    await send("setStickers", { amount: 14 });
+    assert.equal(state.wallets[0].balance, 5);
+    await send("credit", { title: "Старание", amount: 3 });
+    assert.equal(state.wallets[0].balance, 8);
     await assert.rejects(send("buy", { data: ["coupon0", "pet0"] }));
     assert.equal((await run({ op: "read" })).purchases.length, 0);
     await send("buy", { data: ["coupon0"] });

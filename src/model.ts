@@ -117,7 +117,7 @@ export const interiors = [
   "Комната геймера",
   "Волшебный лес",
   "Сказочный замок",
-  "Космическая станция",
+  "Студия",
   "Мастерская художника",
   "Подводный мир",
   "Домик на дереве",
@@ -126,7 +126,7 @@ export const interiors = [
 export const cards = [
   "Классическая оливковая",
   "Золотая",
-  "Космическая",
+  "Морская",
   "Радужная",
   "Геймерская",
   "Ледяная",
@@ -246,7 +246,7 @@ export function seed(): State {
         "stuff13",
         "tiles13",
         "extra3",
-        "extra8",
+        "extra11",
         "extra7",
         "tiles15",
         "stuff12",
@@ -365,7 +365,7 @@ export function seed(): State {
         [
           "",
           "tiles8",
-          "extra8",
+          "pets15",
           "extra15",
           "stuff13",
           "extra12",
@@ -385,7 +385,7 @@ export function seed(): State {
     "Летние каникулы",
     "Хеллоуин",
     "День рождения",
-    "Космическая неделя",
+    "Неделя творчества",
     "Неделя динозавров",
     "Колесо подарков",
   ].map((name, i) => ({
@@ -405,11 +405,11 @@ export function seed(): State {
           "Китёнок",
           "Совёнок-маг",
           "Праздничный кекс",
-          "Ракета",
+          "Пейзаж",
           "Дино",
         ][i],
         10,
-        ["pets13", "extra13", "pets15", "pets9", "extra9", "extra8", "pets10"][
+        ["pets13", "extra13", "pets15", "pets9", "extra9", "stuff8", "pets10"][
           i
         ],
         9,
@@ -442,40 +442,7 @@ export function seed(): State {
         },
       },
     ],
-    albums: [
-      "Мои наклейки",
-      "Животные",
-      "Космос",
-      "Сладости",
-      "Сказочные существа",
-      "Профессии",
-      "Путешествия",
-      "Подводный мир",
-      "Динозавры",
-      "Видеоигры",
-      "Зимние чудеса",
-      "Цветы",
-      "Транспорт",
-    ].map((name, i) => ({
-      name,
-      id: i ? "album" + i : "base",
-      target: 10,
-      image: [
-        "tiles9",
-        "pets0",
-        "extra8",
-        "extra9",
-        "pets4",
-        "extra10",
-        "extra11",
-        "pets15",
-        "pets10",
-        "stuff13",
-        "extra12",
-        "extra13",
-        "extra14",
-      ][i],
-    })),
+    albums: [{ id: "base", name: "Мои наклейки", target: 30, image: "tiles9" }],
     medals: [
       "Первые шаги",
       "Коллекционер",
@@ -504,13 +471,13 @@ export function seed(): State {
       image: [
         "tiles15",
         "tiles9",
-        "tiles3",
+        "tiles9",
         "tiles6",
         "tiles5",
         "tiles4",
         "extra15",
         "tiles14",
-        "extra8",
+        "extra11",
         "tiles7",
       ][i],
     })),
@@ -527,4 +494,52 @@ export function seed(): State {
     awards: [],
     diary: [],
   };
+}
+
+export function studio(s?: Student) {
+  return (
+    s?.style.theme === "studio" ||
+    (!["meadow", "studio"].includes(s?.style.theme || "") && (s?.age ?? 0) >= 9)
+  );
+}
+export function stickerLabel(count: number) {
+  const units = count % 10;
+  const noun =
+    count % 100 >= 11 && count % 100 <= 14
+      ? "наклеек"
+      : units === 1
+        ? "наклейка"
+        : units >= 2 && units <= 4
+          ? "наклейки"
+          : "наклеек";
+  return count + " " + noun;
+}
+export function catalogOrder(older = false) {
+  const priority = (p: Product) =>
+    p.kind === "coupon"
+      ? 0
+      : p.kind === "gift"
+        ? 1
+        : p.kind === "pet"
+          ? 2
+          : p.kind === "wear" || p.kind === "toy"
+            ? 3
+            : p.kind === "furniture"
+              ? 4
+              : 5;
+  const highlight = (p: Product) =>
+    p.kind === "coupon"
+      ? ["coupon1", "coupon3", "coupon7", "coupon8"].includes(p.id)
+        ? older && p.id === "coupon8"
+          ? -1
+          : 0
+        : 1
+      : p.featured
+        ? 0
+        : 1;
+  return (a: Product, b: Product) =>
+    priority(a) - priority(b) ||
+    highlight(a) - highlight(b) ||
+    a.price - b.price ||
+    a.name.localeCompare(b.name, "ru");
 }

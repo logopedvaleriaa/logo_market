@@ -47,7 +47,25 @@ begin
  end loop;
  return result;
 end$$;
-create function lm.restore(doc jsonb) returns void language plpgsql set search_path=pg_catalog,lm as $$
+-- Обновление «Наклейки и логокоины». Для ранее установленной схемы запускать отсюда до конца файла.
+begin;
+set search_path = lm, pg_catalog;
+alter table lm.stickers drop constraint if exists stickers_amount_check;
+alter table lm.stickers add constraint stickers_amount_check check (amount<>0);
+
+create or replace function lm.update_legacy_catalog() returns void language plpgsql set search_path=pg_catalog,lm as $$
+begin
+ update products set availability='hidden' where id in ('choice1','choice2','choice3','choice4','choice5','choice6') and kind='coupon' and availability='active';
+ update products set name='Морская',image='pets15' where id='card2' and name='Космическая';
+ update products set name='Пейзаж',image='stuff8',description='Неделя творчества' where id='season5' and name='Ракета';
+ update events set name='Неделя творчества' where id='event5' and name='Космическая неделя';
+ update products set image='extra11' where id='coupon4' and image='extra8';
+ update medals set image='extra11' where id='adventure' and image='extra8';
+ update medals set image='tiles9' where id='album' and image='tiles3';
+end$$;
+select lm.update_legacy_catalog();
+update control set revision=revision+1 where revision>0;
+create or replace function lm.restore(doc jsonb) returns void language plpgsql set search_path=pg_catalog,lm as $$
 declare t text;
 begin
  if doc->>'version' is distinct from '1' then raise exception 'Неизвестный формат копии'; end if;
@@ -56,7 +74,8 @@ begin
  if jsonb_typeof(doc->t) is distinct from 'array' then raise exception 'Повреждён раздел %',t; end if;
  execute format('insert into lm.%I select * from jsonb_populate_recordset(null::lm.%I,$1)',t,t) using doc->t;
  end loop;
- if not exists(select from albums where id='base') or not exists(select from settings where id='rules' and jsonb_typeof(data->'reasons')='array' and jsonb_array_length(data->'reasons')>0 and jsonb_typeof(data->'quick')='array' and jsonb_array_length(data->'quick')>0)
+ perform lm.update_legacy_catalog();
+ if exists(select from stickers group by student having sum(amount)<0) or not exists(select from albums where id='base') or not exists(select from settings where id='rules' and jsonb_typeof(data->'reasons')='array' and jsonb_array_length(data->'reasons')>0 and jsonb_typeof(data->'quick')='array' and jsonb_array_length(data->'quick')>0)
  or exists(select from settings cross join lateral jsonb_array_elements(data->'reasons') val where jsonb_typeof(val)<>'string')
  or exists(select from settings cross join lateral jsonb_array_elements(data->'quick') val where jsonb_typeof(val)<>'number' or val::int<1)
  or exists(select from students where jsonb_typeof(style)<>'object')
@@ -73,7 +92,7 @@ begin
  then raise exception 'Копия не прошла проверку целостности'; end if;
 end$$;
 
-create function lm.post(s uuid,k text,why text,n int,c text default null,p uuid default null) returns void language plpgsql set search_path=pg_catalog,lm as $$
+create or replace function lm.post(s uuid,k text,why text,n int,c text default null,p uuid default null) returns void language plpgsql set search_path=pg_catalog,lm as $$
 declare b int;
 begin
  update wallets set balance=balance+n where student=s and balance::bigint+n>=0 returning balance into b;
@@ -82,7 +101,7 @@ begin
  values(s,coalesce((select max(seq) from operations where student=s),0)+1,k,why,n,b-n,b,c,p);
 end$$;
 
-create function lm.buy(s uuid,item text,free boolean) returns void language plpgsql set search_path=pg_catalog,lm as $$
+create or replace function lm.buy(s uuid,item text,free boolean) returns void language plpgsql set search_path=pg_catalog,lm as $$
 declare a products; r products; p uuid; cost int; label text;
 begin
  select * into strict a from products where id=item and availability='active' and (season is null or exists(select from events where id=season and active));
@@ -102,7 +121,7 @@ begin
  delete from wishes where student=s and product=item;
  update wallets set goal=null,reached=false where student=s and goal=item;
 end$$;
-create function lm.progress(s uuid) returns void language plpgsql set search_path=pg_catalog,lm as $$
+create or replace function lm.progress(s uuid) returns void language plpgsql set search_path=pg_catalog,lm as $$
 declare total bigint; done boolean; w wallets;
 begin
  select coalesce(sum(amount),0) into total from stickers where student=s;
@@ -115,7 +134,7 @@ begin
  insert into awards(student,medal)
  select s,id from medals where
  (id='first' and total>=1) or (id='ten' and total>=10) or (id='hundred' and total>=100)
- or (id='album' and exists(select from stickers a join albums b on a.album=b.id where student=s group by b.id having sum(amount)>=b.target))
+ or (id='album' and total>=30)
  or (id='buy' and exists(select from purchases where student=s and price>0))
  or (id='pet' and exists(select from purchases where student=s and kind='pet'))
  or (id='home' and exists(select from room join inventory using(id) where student=s))
@@ -123,7 +142,7 @@ begin
  on conflict do nothing;
 end$$;
 
-create function public.market(cmd jsonb) returns jsonb language plpgsql security definer set search_path=pg_catalog,lm as $$
+create or replace function public.market(cmd jsonb) returns jsonb language plpgsql security definer set search_path=pg_catalog,lm as $$
 declare
  op text:=cmd->>'op'; s uuid:=(cmd->>'student')::uuid; key text:=cmd->>'id';
  n int:=(cmd->>'amount')::int; f jsonb:=cmd->'data'; k text:=cmd->>'kind';
@@ -150,23 +169,26 @@ begin
  perform lm.restore(f);
  when 'student' then
  if s is null then
- insert into students(name,age,avatar,color,started,note) values(trim(f->>'name'),nullif(f->>'age','')::int,f->>'avatar',f->>'color',nullif(f->>'started','')::date,f->>'note') returning id into s;
+ insert into students(name,age,avatar,color,started,note,style) values(trim(f->>'name'),nullif(f->>'age','')::int,f->>'avatar',f->>'color',nullif(f->>'started','')::date,f->>'note',jsonb_build_object('theme',coalesce(f->>'theme','auto'))) returning id into s;
  insert into wallets(student) values(s);
  if n<0 or (f->>'stickers')::int<0 then raise exception 'Укажите неотрицательные значения'; end if;
  if n>0 then perform lm.post(s,'adjust','Начальный баланс',n); end if;
  if (f->>'stickers')::int>0 then insert into stickers(student,album,image,amount) values(s,'base','tiles9',(f->>'stickers')::int); end if;
  else
- update students set name=trim(f->>'name'),age=nullif(f->>'age','')::int,avatar=f->>'avatar',color=f->>'color',started=nullif(f->>'started','')::date,note=f->>'note' where id=s;
+ update students set name=trim(f->>'name'),age=nullif(f->>'age','')::int,avatar=f->>'avatar',color=f->>'color',started=nullif(f->>'started','')::date,note=f->>'note',style=style||jsonb_build_object('theme',coalesce(f->>'theme',style->>'theme','auto')) where id=s;
  end if;
  when 'pin' then update students set pinned=not pinned where id=s;
  when 'archive' then update students set archived=not archived where id=s;
  when 'delete' then delete from students where id=s; s:=null;
- when 'credit','bonus','sticker','import','adjust','save','take','wheel' then
+ when 'sticker','import','setStickers' then
+ if n is null or n<0 or (n=0 and op<>'setStickers') then raise exception 'Проверьте количество наклеек'; end if;
+ if op='setStickers' then
+   select n-coalesce(sum(amount),0) into n from stickers where student=s;
+ end if;
+ if n<>0 then insert into stickers(student,album,image,amount) values(s,'base','tiles9',n); end if;
+ when 'credit','bonus','adjust','save','take','wheel' then
  if n is null or n<0 or (op<>'adjust' and n=0) then raise exception 'Проверьте сумму'; end if;
- if op in ('import','sticker') then
- insert into stickers(student,album,image,amount) values(s,key,cmd->>'image',n);
- if op='sticker' or cmd->>'confirmed'='true' then perform lm.post(s,'credit',coalesce(title,'Полученные наклейки'),n,memo); end if;
- elsif op='adjust' then
+ if op='adjust' then
  select balance into b from wallets where student=s;
  perform lm.post(s,'adjust','Корректировка баланса',n-b,memo);
  elsif op in ('save','take') then
@@ -206,7 +228,6 @@ begin
  when 'category' then insert into categories values(key,title);
  when 'event' then insert into events select * from jsonb_populate_record(null::events,f)
  on conflict(id) do update set active=excluded.active, starts=excluded.starts;
- when 'album' then insert into albums values(key,title,cmd->>'image',n);
  when 'medal' then insert into medals values(key,title,cmd->>'image');
  when 'award' then insert into awards(student,medal) values(s,key);
  when 'diary' then insert into diary(student,body) values(s,title);
@@ -234,3 +255,4 @@ revoke all on function public.market(jsonb) from public,anon;
 grant execute on function public.market(jsonb) to authenticated;
 revoke all on all functions in schema lm from public,anon,authenticated;
 reset search_path;
+commit;

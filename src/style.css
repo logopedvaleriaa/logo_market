@@ -1003,13 +1003,43 @@ dialog::backdrop {
     #fffef9;
 }
 .stickers {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 16px;
+  display: grid;
+  width: min(100%, 880px);
+  margin: 12px auto;
+  grid-template-columns: repeat(10, 1fr);
+  gap: clamp(7px, 1.3vw, 20px);
+}
+.stickers > * {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  color: #e3d7c6;
 }
 .stickers img {
   filter: drop-shadow(0 3px 3px #b4a09460);
+}
+@media (max-width: 680px) {
+  .stickers {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+.shelfTitle {
+  grid-column: 1/-1;
+  margin: 7px 0;
+}
+.studio:before {
+  background:
+    linear-gradient(110deg, #fff3cf60, transparent 55%),
+    url("../public/art/hero1.webp") left top/220% auto;
+}
+.studio .earn {
+  background: #386e69;
+}
+.studio .level {
+  color: #365f5b;
+}
+.inside .chips.rewardModes {
+  flex-wrap: wrap;
 }
 .locked {
   filter: grayscale(0.95);

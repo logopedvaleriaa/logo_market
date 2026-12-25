@@ -1,3 +1,4 @@
+import { catalogOrder } from "./model";
 import { useState } from "react";
 import {
   Archive,
@@ -136,7 +137,7 @@ export function Admin() {
                 className="primary"
                 onClick={() => {
                   go("home", t.id);
-                  show("sticker");
+                  show("credit");
                 }}
               >
                 <Plus /> Начислить
@@ -216,17 +217,15 @@ export function Manage() {
     <>
       <Heading>Управление магазином</Heading>
       <div className="chips">
-        {["Товары", "События", "Альбомы и награды", "Начисления"].map(
-          (t, i) => (
-            <button
-              key={i}
-              className={tab === i ? "active" : ""}
-              onClick={() => pick(i)}
-            >
-              {t}
-            </button>
-          ),
-        )}
+        {["Товары", "События", "Достижения", "Начисления"].map((t, i) => (
+          <button
+            key={i}
+            className={tab === i ? "active" : ""}
+            onClick={() => pick(i)}
+          >
+            {t}
+          </button>
+        ))}
       </div>
       {tab === 0 && (
         <>
@@ -242,6 +241,7 @@ export function Manage() {
             </button>
           </div>
           {db.products
+            .toSorted(catalogOrder())
             .filter((p) => p.name.toLowerCase().includes(q.toLowerCase()))
             .map((p) => (
               <article className="panel row" key={p.id}>
@@ -307,11 +307,10 @@ export function Manage() {
       {tab === 2 && (
         <>
           <div className="row">
-            <button onClick={() => show("album")}>Создать альбом</button>
             <button onClick={() => show("medal")}>Добавить достижение</button>
           </div>
           <div className="grid">
-            {[...db.albums, ...db.medals].map((a) => (
+            {db.medals.map((a) => (
               <div className="panel row" key={a.id}>
                 <Art id={a.image} />
                 {a.name}
@@ -365,7 +364,7 @@ export function Manage() {
               />
             ))}
           </div>
-          <small>За каждую новую наклейку всегда начисляется 1 LC</small>
+          <small>Количество наклеек и баланс LC меняются отдельно.</small>
           <button className="primary">Сохранить</button>
         </form>
       )}
@@ -439,20 +438,35 @@ export function AdminDialog() {
               />
             </label>
           </div>
+          <label>
+            Оформление кабинета
+            <select name="theme" defaultValue={student?.style.theme || "auto"}>
+              <option value="auto">По возрасту · с 9 лет студия</option>
+              <option value="meadow">Солнечный луг</option>
+              <option value="studio">Творческая студия</option>
+            </select>
+          </label>
           <b>Аватар</b>
           <div className="row">
-            {["tiles10", "tiles11", "pets0", "pets1", "pets5", "pets8"].map(
-              (a) => (
-                <button
-                  type="button"
-                  className={a === avatar ? "active" : ""}
-                  onClick={() => select(a)}
-                  key={a}
-                >
-                  <Art size={34} id={a} />
-                </button>
-              ),
-            )}
+            {[
+              "tiles10",
+              "tiles11",
+              "pets0",
+              "pets1",
+              "pets5",
+              "pets8",
+              "stuff13",
+              "extra11",
+            ].map((a) => (
+              <button
+                type="button"
+                className={a === avatar ? "active" : ""}
+                onClick={() => select(a)}
+                key={a}
+              >
+                <Art size={34} id={a} />
+              </button>
+            ))}
           </div>
           <b>Цвет кабинета</b>
           <div className="row">
@@ -474,7 +488,7 @@ export function AdminDialog() {
             <>
               <div className="toolbar">
                 <label>
-                  Старые наклейки
+                  Всего наклеек
                   <input
                     name="stickers"
                     type="number"
@@ -487,7 +501,7 @@ export function AdminDialog() {
                   <input name="amount" type="number" min={0} defaultValue={0} />
                 </label>
               </div>
-              <small>Старые наклейки не пополняют баланс</small>
+              <small>Логокоины и наклейки учитываются отдельно</small>
             </>
           )}
           <label>

@@ -27,3 +27,9 @@ A single square transparent PNG game sprite atlas, exactly 4 columns by 4 rows o
 ## Финальная акварельная обработка в imagegen
 
 Repaint this illustration completely in our exquisite traditional children's picture-book WATERCOLOR style. Authentic hand painted transparent watercolour washes on cold press textured paper, subtle delicate colored pencil detailing, irregular loose brush edges, rich warm vibrant pigments, visible spontaneous pigment bleeding and granulation, little white highlights and lots of personality. Charming, sunny, polished, gentle and magical. No CGI or plastic. Keep EXACT original subjects, colors, poses, composition, sizes, and positions. No new text.  Сохранена исходная сетка для каждого атласа, на монете сохранены буквы LC.
+
+## hero1.webp · Творческая студия
+
+Новая акварельная иллюстрация для учеников постарше создана во встроенном imagegen.
+
+Ultra-wide panorama aspect ratio 2.53:1, original premium hand-painted watercolor storybook banner for kids aged 9-12. Inviting and cozy creative desk scene. The LEFT 48 percent is very light creamy vanilla blank textured watercolor paper fading organically to the right, with a couple tiny ochre paint splashes. At x=72 percent, y=55 percent, a beautiful casual arrangement of teal over-ear headphones resting on a closed coral sketchbook, lavender wireless game controller in front with colorful buttons, colored pencils scattered atop a honey oak desk, little potted green plant to the far right. In the background a faint warm window and soft sunlit greenery, a few taped polaroids of mountains on the wall. Sophisticated, fresh, playful and stylish, loose transparent watercolor washes with visible granulation and colored pencil detailing on textured paper, vibrant colors. NO cartoon faces, no people, no text, no borders, no logos or letters, no space motifs. Full bleed landscape.

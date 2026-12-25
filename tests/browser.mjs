@@ -31,12 +31,31 @@ try {
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5173/");
   await title(/Привет/);
   await click("Начислить");
+  await click("Наклейки", dlg);
+  await click("+3", dlg);
+  await click("Сохранить наклейки", dlg);
+  await page.getByText("30", { exact: true }).first().waitFor();
+  assert.match(await page.locator(".stats").innerText(), /32 LC/);
+  await click("Мои наклейки");
+  assert.equal(await page.locator(".stickers img").count(), 30);
+  await click("Указать общее число");
+  await dlg.locator("input").fill("16");
+  await click("Сохранить наклейки", dlg);
+  await title("16 наклеек");
+  await click("Мой мир");
+  await click("Начислить");
   await click("+3 LC");
   await click("Начислить", dlg);
-  await page.getByText("30", { exact: true }).first().waitFor();
+  await dlg.waitFor({ state: "hidden" });
   await page.reload();
   await title(/Привет/);
   assert.match(await page.locator(".stats").innerText(), /35 LC/);
+  assert.match(await page.locator(".stats").innerText(), /16/);
+  await click("Магазин");
+  assert.equal(
+    await page.locator(".product h3").first().innerText(),
+    "Сам себе режиссёр",
+  );
   await buy("Суперподсказка", 3);
   await click("Покупки");
   await click("Активировать");
@@ -97,9 +116,29 @@ try {
   await title("Кабинет логопеда");
   await click("Добавить ученика");
   await dlg.locator('[name="name"]').fill("Пример");
+  await dlg.locator('[name="age"]').fill("12");
   await click("Сохранить");
   await page.getByText("Пример", { exact: true }).waitFor();
   console.log("Перевод, ЛогоДом, перезагрузка, показ, создание профиля прошли");
+  await page.getByText("Пример", { exact: true }).first().click();
+  await page.locator(".studio").waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "/private/tmp/lm-studio.png" });
+  await click("Магазин");
+  assert.equal(
+    await page.locator(".product h3").first().innerText(),
+    "Занятие моей мечты",
+  );
+  assert.equal(await page.locator(".shelfTitle").count(), 2);
+  assert.equal(
+    await page
+      .locator(".product")
+      .evaluateAll((rows) => rows[0].offsetTop === rows[3].offsetTop),
+    true,
+  );
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "/private/tmp/lm-choices.png" });
+  await click("Ученики");
   await click("Управление магазином");
   await click("Добавить товар");
   await dlg.locator('[name="name"]').fill("Сюрприз");

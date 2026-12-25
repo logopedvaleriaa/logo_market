@@ -27,7 +27,7 @@ export async function demo(command: Command) {
       await run({ op: "seed", data: seed() });
       const obj = await run({
         op: "student",
-        amount: 47,
+        amount: 50,
         data: {
           name: "Миша",
           age: 7,
@@ -43,8 +43,6 @@ export async function demo(command: Command) {
         op: "sticker",
         student,
         amount: 3,
-        id: "album1",
-        image: "pets0",
       });
       await run({ op: "goal", student, id: "pet4" });
     } else if (cached.revision !== revision) {
