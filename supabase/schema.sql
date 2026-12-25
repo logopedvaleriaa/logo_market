@@ -1,0 +1,236 @@
+-- Install once as postgres in a dedicated Supabase project.
+create schema lm;
+revoke all on schema lm from public, anon, authenticated;
+set search_path = lm, pg_catalog;
+create table control(singleton boolean primary key default true check(singleton), admin uuid references auth.users(id), revision bigint not null default 0);
+insert into control default values;
+create table requests (id uuid primary key, created timestamptz not null default now());
+create table settings (id text primary key, data jsonb not null);
+create table events (id text primary key, name text not null, active boolean not null default false, starts date);
+create table categories(id text primary key,name text not null unique);
+create table products(id text primary key, name text not null check(length(trim(name))>0), description text not null, price int not null check(price between 1 and 1000000), image text not null, category text not null references categories, kind text not null check(kind in ('coupon','gift','pet','furniture','wear','card','avatar','background','box','toy')), season text references events, availability text not null check(availability in ('active','hidden','archived')), featured boolean not null, prize text references products deferrable initially deferred, check(kind<>'box' or (prize is not null and prize<>id)));
+create table albums(id text primary key,name text not null, image text not null,target int not null check(target>0));
+create table medals(id text primary key,name text not null, image text not null);
+create table students(id uuid primary key default gen_random_uuid(),name text not null check(length(trim(name)) between 1 and 40), age int check(age between 1 and 99),avatar text not null, color text not null, started date, note text, pinned boolean not null default false, archived boolean not null default false, style jsonb not null default '{}',card text references products, favorite uuid, interior int not null default 0 check(interior between 0 and 8));
+create table wallets(student uuid primary key references students on delete cascade, balance int not null default 0 check(balance>=0), savings int not null default 0 check(savings>=0), goal text references products, separate boolean not null default false, reached boolean not null default false);
+create table wishes(student uuid references students on delete cascade, product text references products, list text check(list in ('wish','cart')),primary key(student,product,list));
+create table stickers(id uuid primary key default gen_random_uuid(), student uuid not null references students on delete cascade, album text not null references albums, image text not null, amount int not null check(amount>0), created timestamptz not null default now());
+create table purchases(id uuid primary key default gen_random_uuid(),student uuid not null references students on delete cascade, product text not null references products, reward text not null references products, name text not null, image text not null, kind text not null, price int not null check(price>=0), status text not null check(status in ('bought','pending','ready','used','given','cancelled')), created timestamptz not null default now(), unique(student,id));
+create table inventory(id uuid primary key, student uuid not null,product text not null references products,foreign key(student,id) references purchases(student,id) on delete cascade);
+create table pets(id uuid primary key references inventory on delete cascade, nickname text not null, accessories jsonb not null default '[]');
+create table furniture(id uuid primary key references inventory on delete cascade);
+create table room(id uuid primary key references inventory on delete cascade,x numeric not null check(x between 0 and 100),y numeric not null check(y between 0 and 100));
+create table operations(id uuid primary key default gen_random_uuid(), student uuid not null references students on delete cascade, seq bigint not null, created timestamptz not null default now(), kind text not null check(kind in ('credit','bonus','buy','gift','refund','saving','adjust')), title text not null, delta int not null, prior int not null check(prior>=0), balance int not null check(balance>=0 and balance::bigint=prior::bigint+delta), comment text, purchase uuid, foreign key(student,purchase) references purchases(student,id) on delete cascade, unique(purchase,kind),unique(student,seq));
+create index stickers_owner on stickers(student,album);
+create index purchase_history on purchases(student,created desc);
+create index inventory_owner on inventory(student,product);
+create index operation_history on operations(created desc);
+create table awards(student uuid references students on delete cascade,medal text references medals,created timestamptz not null default now(),primary key(student,medal));
+create table diary(id uuid primary key default gen_random_uuid(),student uuid not null references students on delete cascade,body text not null, created timestamptz not null default now());
+
+do $$declare t text; begin
+for t in select tablename from pg_tables where schemaname='lm' loop
+execute format('alter table lm.%I enable row level security',t);
+end loop; end$$;
+revoke all on all tables in schema lm from public,anon,authenticated;
+
+create function lm.names() returns text[] language sql immutable as $$
+ select array['settings','events','categories','products','albums','medals','students','wallets','wishes','stickers','purchases','inventory','pets','furniture','room','operations','awards','diary']
+$$;
+create function lm.snapshot() returns jsonb language plpgsql set search_path=pg_catalog,lm as $$
+declare t text; rows jsonb; result jsonb;
+begin
+ result:=jsonb_build_object('version',1,'revision',(select revision from control));
+ foreach t in array lm.names() loop
+ execute format('select coalesce(jsonb_agg(r),''[]'') from lm.%I r',t) into rows;
+ result:=result||jsonb_build_object(t,rows);
+ end loop;
+ return result;
+end$$;
+create function lm.restore(doc jsonb) returns void language plpgsql set search_path=pg_catalog,lm as $$
+declare t text;
+begin
+ if doc->>'version' is distinct from '1' then raise exception 'Неизвестный формат копии'; end if;
+ delete from students; delete from products; delete from categories; delete from albums; delete from medals; delete from settings; delete from events;
+ foreach t in array lm.names() loop
+ if jsonb_typeof(doc->t) is distinct from 'array' then raise exception 'Повреждён раздел %',t; end if;
+ execute format('insert into lm.%I select * from jsonb_populate_recordset(null::lm.%I,$1)',t,t) using doc->t;
+ end loop;
+ if not exists(select from albums where id='base') or not exists(select from settings where id='rules' and jsonb_typeof(data->'reasons')='array' and jsonb_array_length(data->'reasons')>0 and jsonb_typeof(data->'quick')='array' and jsonb_array_length(data->'quick')>0)
+ or exists(select from settings cross join lateral jsonb_array_elements(data->'reasons') val where jsonb_typeof(val)<>'string')
+ or exists(select from settings cross join lateral jsonb_array_elements(data->'quick') val where jsonb_typeof(val)<>'number' or val::int<1)
+ or exists(select from students where jsonb_typeof(style)<>'object')
+ or exists(select from pets where jsonb_typeof(accessories)<>'array')
+ or exists(select from students s where favorite is not null and not exists(select from pets p join inventory i using(id) where i.student=s.id and p.id=s.favorite))
+ or exists(select from products a join products b on a.prize=b.id where a.kind<>'box' or b.kind='box')
+ or exists(select from purchases p where (status='bought')<>(exists(select from inventory where id=p.id)) or (status='bought' and kind='pet')<>(exists(select from pets where id=p.id)))
+ or exists(select from operations where (kind in ('buy','gift','refund'))<>(purchase is not null))
+ or exists(select from students s left join wallets w on w.student=s.id where w.student is null)
+ or exists(select from (select prior,lag(balance,1,0) over(partition by student order by seq) as expected from operations) o where prior<>expected)
+ or exists(select from wallets w where balance<>coalesce((select sum(delta) from operations where student=w.student),0) or savings<>coalesce((select -sum(delta) from operations where student=w.student and kind='saving'),0))
+ or exists(select from purchases p where not exists(select from operations where purchase=p.id and kind in ('buy','gift') and delta=-p.price) or (status='cancelled')<>(exists(select from operations where purchase=p.id and kind='refund' and delta=p.price)))
+ or exists(select from inventory i join purchases p using(id) where p.status='cancelled' or i.product<>p.reward)
+ then raise exception 'Копия не прошла проверку целостности'; end if;
+end$$;
+
+create function lm.post(s uuid,k text,why text,n int,c text default null,p uuid default null) returns void language plpgsql set search_path=pg_catalog,lm as $$
+declare b int;
+begin
+ update wallets set balance=balance+n where student=s and balance::bigint+n>=0 returning balance into b;
+ if not found then raise exception 'Проверьте доступный баланс'; end if;
+ insert into operations(student,seq,kind,title,delta,prior,balance,comment,purchase)
+ values(s,coalesce((select max(seq) from operations where student=s),0)+1,k,why,n,b-n,b,c,p);
+end$$;
+
+create function lm.buy(s uuid,item text,free boolean) returns void language plpgsql set search_path=pg_catalog,lm as $$
+declare a products; r products; p uuid; cost int; label text;
+begin
+ select * into strict a from products where id=item and availability='active' and (season is null or exists(select from events where id=season and active));
+ select * into strict r from products where id=coalesce(a.prize,a.id) and kind<>'box';
+ cost:=case when free then 0 else a.price end;
+ label:=case when a.kind='box' then a.name||' · '||r.name else a.name end;
+ insert into purchases(student,product,reward,name,image,kind,price,status)
+ values(s,item,r.id,label,r.image,r.kind,cost,case r.kind when 'coupon' then 'ready' when 'gift' then 'pending' else 'bought' end) returning id into p;
+ perform lm.post(s,case when free then 'gift' else 'buy' end,label,-cost,null,p);
+ if r.kind not in ('gift','coupon') then
+ insert into inventory values(p,s,r.id);
+ if r.kind='pet' then
+ insert into pets(id,nickname) values(p,r.name);
+ update students set favorite=coalesce(favorite,p) where id=s;
+ elsif r.kind in ('furniture','toy') then insert into furniture values(p); end if;
+ end if;
+ delete from wishes where student=s and product=item;
+ update wallets set goal=null,reached=false where student=s and goal=item;
+end$$;
+create function lm.progress(s uuid) returns void language plpgsql set search_path=pg_catalog,lm as $$
+declare total bigint; done boolean; w wallets;
+begin
+ select coalesce(sum(amount),0) into total from stickers where student=s;
+ select * into w from wallets where student=s;
+ if w.goal is not null then
+ select (case when w.separate then w.savings else w.balance end)>=price into done from products where id=w.goal;
+ if done and not w.reached then insert into diary(student,body) values(s,'Исполнилась мечта · '||(select name from products where id=w.goal)); end if;
+ update wallets set reached=done where student=s;
+ end if;
+ insert into awards(student,medal)
+ select s,id from medals where
+ (id='first' and total>=1) or (id='ten' and total>=10) or (id='hundred' and total>=100)
+ or (id='album' and exists(select from stickers a join albums b on a.album=b.id where student=s group by b.id having sum(amount)>=b.target))
+ or (id='buy' and exists(select from purchases where student=s and price>0))
+ or (id='pet' and exists(select from purchases where student=s and kind='pet'))
+ or (id='home' and exists(select from room join inventory using(id) where student=s))
+ or (id='dream' and done)
+ on conflict do nothing;
+end$$;
+
+create function public.market(cmd jsonb) returns jsonb language plpgsql security definer set search_path=pg_catalog,lm as $$
+declare
+ op text:=cmd->>'op'; s uuid:=(cmd->>'student')::uuid; key text:=cmd->>'id';
+ n int:=(cmd->>'amount')::int; f jsonb:=cmd->'data'; k text:=cmd->>'kind';
+ memo text:=cmd->>'comment'; title text:=cmd->>'title'; rev bigint; b int;
+ p purchases; item text; a text; uid uuid; st students;
+begin
+ if auth.uid() is null or auth.uid() is distinct from (select admin from control) or auth.jwt()->>'aal' is distinct from 'aal2'
+ then raise exception 'Необходим вход администратора с подтверждением'; end if;
+ if op='read' then
+ perform 1 from control for share;
+ return lm.snapshot();
+ end if;
+ select revision into rev from control for update;
+ if exists(select from requests where id=(cmd->>'request')::uuid) then return lm.snapshot(); end if;
+ if rev is distinct from (cmd->>'revision')::bigint then raise exception 'Данные изменились. Обновите страницу и проверьте операцию'; end if;
+ insert into requests(id) values((cmd->>'request')::uuid);
+ if s is not null then
+ select * into strict st from students where id=s;
+ if st.archived and op not in ('archive','delete','student','pin','deliver') then raise exception 'Сначала восстановите профиль из архива'; end if;
+ end if;
+ case op
+ when 'seed','restore' then
+ if op='seed' and rev<>0 then raise exception 'База уже настроена'; end if;
+ perform lm.restore(f);
+ when 'student' then
+ if s is null then
+ insert into students(name,age,avatar,color,started,note) values(trim(f->>'name'),nullif(f->>'age','')::int,f->>'avatar',f->>'color',nullif(f->>'started','')::date,f->>'note') returning id into s;
+ insert into wallets(student) values(s);
+ if n<0 or (f->>'stickers')::int<0 then raise exception 'Укажите неотрицательные значения'; end if;
+ if n>0 then perform lm.post(s,'adjust','Начальный баланс',n); end if;
+ if (f->>'stickers')::int>0 then insert into stickers(student,album,image,amount) values(s,'base','tiles9',(f->>'stickers')::int); end if;
+ else
+ update students set name=trim(f->>'name'),age=nullif(f->>'age','')::int,avatar=f->>'avatar',color=f->>'color',started=nullif(f->>'started','')::date,note=f->>'note' where id=s;
+ end if;
+ when 'pin' then update students set pinned=not pinned where id=s;
+ when 'archive' then update students set archived=not archived where id=s;
+ when 'delete' then delete from students where id=s; s:=null;
+ when 'credit','bonus','sticker','import','adjust','save','take','wheel' then
+ if n is null or n<0 or (op<>'adjust' and n=0) then raise exception 'Проверьте сумму'; end if;
+ if op in ('import','sticker') then
+ insert into stickers(student,album,image,amount) values(s,key,cmd->>'image',n);
+ if op='sticker' or cmd->>'confirmed'='true' then perform lm.post(s,'credit',coalesce(title,'Полученные наклейки'),n,memo); end if;
+ elsif op='adjust' then
+ select balance into b from wallets where student=s;
+ perform lm.post(s,'adjust','Корректировка баланса',n-b,memo);
+ elsif op in ('save','take') then
+ if op='save' then n:=-n; end if;
+ update wallets set savings=savings-n where student=s;
+ perform lm.post(s,'saving',case when n>0 then 'Из копилки' else 'В копилку' end,n,memo);
+ elsif op='wheel' then
+ if n>5 or not exists(select from events where id='wheel' and active) then raise exception 'Колесо отключено'; end if;
+ perform lm.post(s,'bonus','Колесо подарков',n);
+ else perform lm.post(s,op,title,n,memo); end if;
+ when 'buy','gift' then
+ if jsonb_array_length(f) is null or jsonb_array_length(f)=0 or jsonb_array_length(f)<>(select count(distinct value) from jsonb_array_elements_text(f)) then raise exception 'Проверьте корзину'; end if;
+ for item in select jsonb_array_elements_text(f) loop perform lm.buy(s,item,op='gift'); end loop;
+ when 'refund','use','deliver' then
+ select * into strict p from purchases where id=key::uuid and student=s;
+ if op='refund' and p.status in ('ready','bought','pending') then
+ update purchases set status='cancelled' where id=p.id;
+ delete from inventory where id=p.id;
+ update students set favorite=case when favorite=p.id then null else favorite end,
+ card=case when card=p.reward and not exists(select from inventory where student=s and product=p.reward) then null else card end where id=s;
+ perform lm.post(s,'refund','Возврат · '||p.name,p.price,memo,p.id);
+ elsif op='use' and p.status='ready' then update purchases set status='used' where id=p.id;
+ elsif op='deliver' and p.status='pending' then update purchases set status='given' where id=p.id;
+ else raise exception 'Награда уже обработана'; end if;
+ when 'wish','cart' then
+ delete from wishes where student=s and product=key and list=op;
+ if not found then insert into wishes values(s,key,op); end if;
+ when 'goal' then
+ update wallets set goal=key,separate=coalesce((cmd->>'separate')::boolean,false),reached=(goal is not distinct from key and separate=coalesce((cmd->>'separate')::boolean,false) and reached) where student=s;
+ if key is not null then insert into wishes values(s,key,'wish') on conflict do nothing; end if;
+ when 'product' then
+ if exists(select from products where id=f->>'id' and kind<>f->>'kind') then raise exception 'Создайте новый товар с нужным типом'; end if;
+ if f->>'kind'='box' and not exists(select from products where id=f->>'prize' and kind<>'box') then raise exception 'Укажите подарок'; end if;
+ insert into products select * from jsonb_populate_record(null::products,f)
+ on conflict(id) do update set name=excluded.name,description=excluded.description,price=excluded.price,image=excluded.image,category=excluded.category,season=excluded.season,availability=excluded.availability,featured=excluded.featured,prize=excluded.prize;
+ for uid in select id from students loop perform lm.progress(uid); end loop;
+ when 'category' then insert into categories values(key,title);
+ when 'event' then insert into events select * from jsonb_populate_record(null::events,f)
+ on conflict(id) do update set active=excluded.active, starts=excluded.starts;
+ when 'album' then insert into albums values(key,title,cmd->>'image',n);
+ when 'medal' then insert into medals values(key,title,cmd->>'image');
+ when 'award' then insert into awards(student,medal) values(s,key);
+ when 'diary' then insert into diary(student,body) values(s,title);
+ when 'rules' then
+ if coalesce(jsonb_array_length(f->'reasons'),0)<1 or coalesce(jsonb_array_length(f->'quick'),0)<1 then raise exception 'Заполните правила'; end if;
+ update settings set data=f where id='rules';
+ when 'card' then
+ if key is not null and not exists(select from inventory i join products t on i.product=t.id where student=s and t.id=key and t.kind='card') then raise exception 'Выберите купленную карту'; end if;
+ update students set card=key where id=s;
+ when 'avatar' then update students set style=f,avatar=cmd->>'image',color=cmd->>'color' where id=s;
+ when 'interior' then update students set interior=n where id=s;
+ when 'pet','favorite','place','remove' then
+ if not exists(select from inventory where student=s and id=key::uuid) then raise exception 'Объект не найден'; end if;
+ if op='pet' then update pets set nickname=title,accessories=f where id=key::uuid;
+ elsif op='favorite' then update students set favorite=key::uuid where id=s and exists(select from pets where id=key::uuid);
+ elsif op='remove' then delete from room where id=key::uuid;
+ else insert into room values(key::uuid,(f->>'x')::numeric,(f->>'y')::numeric) on conflict(id) do update set x=excluded.x,y=excluded.y; end if;
+ else raise exception 'Неизвестная операция';
+ end case;
+ if s is not null then perform lm.progress(s); end if;
+ update control set revision=revision+1;
+ return lm.snapshot();
+end$$;
+revoke all on function public.market(jsonb) from public,anon;
+grant execute on function public.market(jsonb) to authenticated;
+revoke all on all functions in schema lm from public,anon,authenticated;
+reset search_path;

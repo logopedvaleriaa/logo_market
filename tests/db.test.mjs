@@ -1,0 +1,145 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { seed } from "../src/model.ts";
+test("База, права и покупки", async () => {
+  const db = new PGlite();
+  try {
+    for (const f of ["src/mock.sql", "supabase/schema.sql"])
+      await db.exec(readFileSync(f, "utf8"));
+    await db.exec("update lm.control set admin=auth.uid(); set role anon");
+    const run = async (cmd) =>
+      (
+        await db.query("select public.market($1::jsonb) as doc", [
+          JSON.stringify(cmd),
+        ])
+      ).rows[0].doc;
+    await assert.rejects(run({ op: "read" }), /permission denied/);
+    await db.exec("set role authenticated; set demo.aal='aal1'");
+    await assert.rejects(run({ op: "read" }), /администратора/);
+    await db.exec(
+      "set demo.aal='aal2'; set demo.uid='22222222-2222-4222-8222-222222222222'",
+    );
+    await assert.rejects(run({ op: "read" }), /администратора/);
+    await db.exec("set demo.uid='11111111-1111-4111-8111-111111111111'");
+    await assert.rejects(
+      db.query("select * from lm.students"),
+      /permission denied/,
+    );
+    let state = await run({
+      op: "seed",
+      revision: 0,
+      request: crypto.randomUUID(),
+      data: seed(),
+    });
+    let student;
+    const send = async (op, fields = {}) =>
+      (state = await run({
+        op,
+        revision: state.revision,
+        request: crypto.randomUUID(),
+        student,
+        ...fields,
+      }));
+    await send("student", {
+      amount: 5,
+      data: { name: "Тест", avatar: "tiles10", color: "#ffffff", stickers: 3 },
+    });
+    student = state.students[0].id;
+    const req = {
+      student,
+      op: "sticker",
+      id: "base",
+      amount: 3,
+      image: "tiles9",
+      revision: state.revision,
+      request: crypto.randomUUID(),
+    };
+    await send("sticker", req);
+    assert.equal((await run(req)).wallets[0].balance, 8);
+    await assert.rejects(
+      run({ ...req, request: crypto.randomUUID() }),
+      /изменились/,
+    );
+    await send("import", { id: "base", image: "tiles9", amount: 8 });
+    await assert.rejects(send("buy", { data: ["coupon0", "pet0"] }));
+    assert.equal((await run({ op: "read" })).purchases.length, 0);
+    await send("buy", { data: ["coupon0"] });
+    const id = state.purchases[0].id;
+    await send("use", { id });
+    await assert.rejects(send("use", { id }));
+    await assert.rejects(send("refund", { id }));
+    await send("bonus", { amount: 30, title: "Бонус" });
+    await send("goal", { id: "pet3", separate: true });
+    await send("save", { amount: 20 });
+    assert.equal(state.wallets[0].reached, true);
+    await send("take", { amount: 20 });
+    await send("buy", { data: ["pet3"] });
+    const pet = state.pets[0].id;
+    await send("place", { id: pet, data: { x: 50, y: 50 } });
+    await send("refund", { id: pet });
+    assert.equal(state.room.length, 0);
+    await assert.rejects(send("refund", { id: pet }));
+    assert.equal(state.wallets[0].balance, 35);
+    await send("restore", { data: state, student: undefined });
+    assert.equal(
+      state.stickers.reduce((sum, r) => sum + r.amount, 0),
+      14,
+    );
+    await assert.rejects(
+      send("restore", { data: { ...state, wallets: [] }, student: undefined }),
+    );
+    await send("adjust", { amount: 100, comment: "Проверка" });
+    const box = state.products.find((p) => p.id === "box");
+    await send("buy", { data: ["box", "card1"] });
+    await send("card", { id: "card1" });
+    const saved = state.purchases.find((r) => r.product === "box");
+    assert.equal(saved.reward, box.prize);
+    await send("product", { data: { ...box, price: 50 } });
+    assert.equal(state.purchases.find((r) => r.id === saved.id).price, 10);
+    await send("gift", { data: ["gift10"] });
+    assert.equal(state.wallets[0].balance, 80);
+    await send("deliver", {
+      id: state.purchases.find((r) => r.product === "gift10").id,
+    });
+    await send("wish", { id: "pet1" });
+    await send("cart", { id: "pet1" });
+    assert.equal(state.wallets[0].balance, 80);
+    await send("archive");
+    await assert.rejects(send("buy", { data: ["coupon2"] }), /архива/);
+    await send("archive");
+    await send("event", {
+      data: { ...state.events.find((e) => e.id === "wheel"), active: true },
+    });
+    await send("wheel", { amount: 4 });
+    assert.equal(state.wallets[0].balance, 84);
+    await send("restore", { data: state, student: undefined });
+    const before = state;
+    await assert.rejects(
+      send("restore", {
+        data: { ...state, wallets: [{ ...state.wallets[0], balance: 400 }] },
+        student: undefined,
+      }),
+    );
+    assert.equal((await run({ op: "read" })).wallets[0].balance, 84);
+    await send("student", {
+      student: undefined,
+      amount: 0,
+      data: {
+        name: "Другой",
+        avatar: "tiles11",
+        color: "#ffffff",
+        stickers: 0,
+      },
+    });
+    assert.equal(state.wallets.find((w) => w.student !== student).balance, 0);
+    await send("delete");
+    assert.equal(state.students.length, 1);
+    assert.equal(state.operations.length, 0);
+    await send("restore", { data: before, student: undefined });
+    assert.equal(state.students[0].id, student);
+  } finally {
+    await db.close();
+  }
+});
