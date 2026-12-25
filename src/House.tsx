@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type CSSProperties } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import {
   Armchair,
   ArrowLeft,
@@ -211,14 +211,14 @@ export function House() {
     drag.current = null;
   }
   if (design) return <Design close={overview} original={() => zoom(0)} />;
-  const background = path(old ? "rooms" + interior : "house" + s.house_style);
   const crop = zoomed ? locations[zone] : single;
-  const imageStyle: CSSProperties = {
-    width: (1536 / crop.w) * 100 + "%",
-    height: (1024 / crop.h) * 100 + "%",
-    left: (-crop.x / crop.w) * 100 + "%",
-    top: (-crop.y / crop.h) * 100 + "%",
-  };
+  const background = path(
+    old
+      ? "rooms" + interior
+      : zoomed
+        ? "zoom" + s.house_style + zone
+        : "house" + s.house_style,
+  );
   async function put(
     item: Item,
     room: Spot,
@@ -360,8 +360,13 @@ export function House() {
               className="wallpaper"
               draggable={false}
               src={background}
-              style={imageStyle}
-              alt={old ? interiors[interior] : themes[s.house_style!]}
+              alt={
+                old
+                  ? interiors[interior]
+                  : zoomed
+                    ? crop.title + " · " + themes[s.house_style!]
+                    : themes[s.house_style!]
+              }
             />
             {visible.map((r) => (
               <div

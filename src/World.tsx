@@ -407,9 +407,9 @@ export function Pets() {
       box = root.getBoundingClientRect();
     const canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d")!;
-    canvas.width = 1000;
-    canvas.height = (1000 * box.height) / box.width;
-    const ratio = 1000 / box.width;
+    canvas.width = 1536;
+    const ratio = canvas.width / box.width;
+    canvas.height = Math.round(box.height * ratio);
     for (const img of root.querySelectorAll("img")) {
       await img.decode();
       const rect = img.getBoundingClientRect();

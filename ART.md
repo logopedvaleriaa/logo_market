@@ -49,3 +49,26 @@ This watercolor dollhouse cutaway is one of three house styles the player can ch
 ### Лесное шале
 
 This watercolor dollhouse cutaway is one of three house styles the player can choose in a children's game. Paint a new matching illustration with a DIFFERENT INTERIOR DESIGN. Important: retain exactly the same landscape 3:2 proportions and layout as input. Maintain identical shape of the cottage and same 4 front facing room positions, openings, border widths, skirting and floor heights. Keep plenty of bare floors, clear empty space in center foreground of each room for new objects to be placed. No changes to the structure or room functions: bedroom upper left, creative playroom upper right, kitchen lower left, living room lower right. Preserve the same high quality hand-painted traditional watercolor on textured paper, subtle colored pencil outlines. No lettering or text, people, animals, or UI. REDECORATE into an enchanting cosy woodland log cabin in an evergreen pine forest. Rich moss green shingled roof with little leaves and mushrooms at corners, warm wooden log walls and natural wood floors, muted green and cranberry plaid bed, charming nature botanical drawings of mushrooms ferns and acorns. Fairy lights hanging across the back wall. A very cozy crackling stone fireplace, wooden kitchen with dark teal accents, pine trees seen through the arched windows and to the sides. Warm amber light indoors and cool sage outdoors. Enchanting, cozy, woodland themed.
+
+## Интерьеры высокого разрешения
+
+Встроенный imagegen. Восемь доступных фонов public/art/roomsN.webp заменены отдельными рисунками 1536 × 1024. Исходные фоны для редактирования взяты из версии cf401a9. Номер 4 пропущен, поскольку прежняя тема скрыта. Фотографии питомцев используют эти же фоны.
+
+Общее задание для каждого интерьера
+
+Use case: illustration-story. Input 1 is the edit target, a low resolution watercolor game background. Repaint this exact room at full native 1536 by 1024 landscape 3:2, a single full bleed high-definition scene. Faithfully retain camera angle, established room geometry, subjects, colors, lighting and placement down to the little decorative elements. Preserve all clear foreground floor space for later placement of game items. Create a beautiful meticulously hand-painted watercolor storybook interior, luminous rich washes, very fine crisp colored pencil linework, convincing dimensional forms, refined tiny details, clean edges, smooth fine paper. Resolve each object precisely, very sharp and readable at large size. Eliminate pixelation, fuzzy edges and compression artifacts. No added figures, no UI, lettering, branding, collage, frames or white margins.
+
+- rooms0 — Warm golden cozy bedroom with cream curtains and pastel fantasy countryside view.
+- rooms1 — Purple neon gamer room with magenta and cyan accent lights, cozy city view, gamepad light and headphones.
+- rooms2 — Enchanted woodland glade with fireflies and a tiny waterfall.
+- rooms3 — Elegant fairytale pink castle room with golden chandelier and roses.
+- rooms5 — Sunny artist's workshop with greenery and a watercolor at the easel.
+- rooms6 — Turquoise underwater conservatory with sea turtle viewed through arched glass, jewel-like coral and sun caustics.
+- rooms7 — Golden treehouse with a round window overlooking a canopy village.
+- rooms8 — Winter log cabin with a cozy fireplace and a snowy forest outside.
+
+### Крупные планы ЛогоДома
+
+В public/art/zoomXY.webp первая цифра соответствует номеру дома houseX.webp, вторая — номеру комнаты. Референсами служили области исходного дома по координатам из src/House.tsx. Для спальни и игровой ASPECT заменён на «1.915:1 (1728 x 902)», для кухни и гостиной на «1.637:1 (1600 x 978)».
+
+Use case: illustration-story. Input 1 is the edit target. High-definition restoration of this EXACT watercolor dollhouse room in very wide landscape ASPECT. Upscale and refine it to the highest native resolution as a beautiful full bleed children's book watercolor illustration on very fine paper, crisp delicate colored pencil outlines, luminous washes, accurate tiny details, fresh natural color. It is critical to precisely reproduce the entire original composition edge-to-edge including the same scale, no change of framing, no cropping or zooming, exactly the same colors, furniture, light, windows, decorations, textures, and same amount of open wooden floor at the bottom (lower 22 percent). Front orthographic view. Sharpen the detail but don't redesign, move or add anything. No text, interface, characters, borders or margins.
