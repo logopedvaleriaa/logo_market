@@ -1,15 +1,15 @@
 :root {
-  font-family: "Manrope Variable", sans-serif;
+  font-family: "Montserrat Variable", sans-serif;
   font-size: 16px;
   line-height: 1.45;
-  font-weight: 550;
+  font-weight: 500;
   color: #533827;
   background: #fffcf6;
   --ink: #533827;
   --olive: #758548;
   --muted: #89766a;
   --border: 1px solid #eee6d9;
-  --heading: "Montserrat Variable", sans-serif;
+  --heading: "Unbounded Variable", "Montserrat Variable", sans-serif;
   --shadow: 0 6px 19px #6a40220a, 0 1px 3px #74442408;
   font-synthesis: none;
 }
@@ -162,21 +162,21 @@ h1,
 h2,
 h3,
 .brand,
-.tile,
-.stats b {
+.tile {
   font-family: var(--heading);
-  font-weight: 750;
-  line-height: 1.2;
-  letter-spacing: -0.034em;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
 h1 {
   font-size: clamp(2rem, 4vw, 3rem);
 }
 h2 {
-  font-size: clamp(1.48rem, 2.1vw, 1.9rem);
+  font-size: clamp(1.34rem, 2vw, 1.75rem);
 }
 h3 {
-  font-size: 1.16rem;
+  font-size: 1.04rem;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -262,8 +262,8 @@ header {
   height: 86px;
 }
 .brand {
-  font-size: 1.58rem;
-  font-weight: 820;
+  font-size: 1.35rem;
+  font-weight: 700;
   letter-spacing: -1.3px;
   gap: 9px;
 }
@@ -397,10 +397,10 @@ main.wrap {
   max-width: 53%;
 }
 .hero h1 {
-  font-size: clamp(2.25rem, 3.8vw, 3.25rem);
-  font-weight: 780;
+  font-size: clamp(1.85rem, 3.35vw, 2.85rem);
+  font-weight: 650;
   overflow-wrap: anywhere;
-  letter-spacing: -0.047em;
+  letter-spacing: -0.035em;
 }
 .hero h1 span {
   display: inline-flex;
@@ -499,13 +499,13 @@ main.wrap {
     0 4px 7px #7f572607,
     inset 0 -3px 0 #80532308,
     inset 0 2px 2px #ffffff55;
-  font-size: clamp(0.94rem, 1.26vw, 1.1rem);
+  font-size: clamp(0.86rem, 1.1vw, 0.96rem);
   letter-spacing: -0.025em;
   position: relative;
   isolation: isolate;
 }
 .tile strong {
-  font-weight: 730;
+  font-weight: 565;
 }
 .tile img {
   height: 70%;
@@ -583,7 +583,7 @@ main.wrap {
   flex-wrap: nowrap;
 }
 .dream h3 {
-  font-size: 1.18rem;
+  font-size: 1rem;
   justify-content: center;
 }
 .dream .line:nth-last-child(3) {
@@ -1214,7 +1214,7 @@ body[data-reduced="true"] *:after {
   }
   .tile {
     border-radius: 20px;
-    font-size: 0.93rem;
+    font-size: 0.84rem;
   }
   .tile img {
     height: 65%;
@@ -1270,7 +1270,7 @@ body[data-reduced="true"] *:after {
   }
   .tile {
     height: 132px;
-    font-size: 0.84rem;
+    font-size: 0.76rem;
     gap: 7px;
   }
   .tile strong {
@@ -1410,7 +1410,7 @@ body[data-reduced="true"] *:after {
   }
   .brand {
     gap: 5px;
-    font-size: 1.18rem;
+    font-size: 1.02rem;
     letter-spacing: -1px;
   }
   .head {
@@ -1437,7 +1437,7 @@ body[data-reduced="true"] *:after {
     gap: 10px;
   }
   .hero h1 {
-    font-size: clamp(1.7rem, 7.7vw, 2.1rem);
+    font-size: clamp(1.34rem, 6.6vw, 1.9rem);
     max-width: 95%;
   }
   .hero .level {
@@ -1493,7 +1493,7 @@ body[data-reduced="true"] *:after {
     height: 134px;
     padding-top: 8px;
     gap: 7px;
-    font-size: 0.95rem;
+    font-size: 0.86rem;
   }
   .tile img {
     height: 76%;
@@ -1601,10 +1601,6 @@ body[data-reduced="true"] *:after {
 }
 .hero:before {
   opacity: 0.83;
-}
-.hero h1 {
-  font-weight: 730;
-  letter-spacing: -0.039em;
 }
 @media (max-width: 650px) {
   .hero:has(h1:nth-child(2)) .landscape {

@@ -18,7 +18,7 @@ import {
   ChevronLeft,
   Settings,
 } from "lucide-react";
-import "@fontsource-variable/manrope/index.css";
+import "@fontsource-variable/unbounded/index.css";
 import "@fontsource-variable/montserrat/index.css";
 import "./style.css";
 import { Auth } from "./Auth";
