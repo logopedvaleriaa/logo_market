@@ -1068,14 +1068,6 @@ dialog::backdrop {
   filter: drop-shadow(0 5px 4px #68402443);
   border-radius: 25%;
 }
-.placed {
-  width: 20%;
-  transform: translate(-50%, -50%);
-}
-.placed.picked {
-  outline: 2px dashed white;
-  pointer-events: none;
-}
 .pet {
   left: 30%;
   top: 30%;

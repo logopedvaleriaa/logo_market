@@ -78,11 +78,61 @@ try {
   await title("7 LC");
   await click("Мой мир");
   await click("ЛогоДом");
-  await page.locator(".house .row button").first().click();
-  await page.locator(".scene").click();
+  await click("Дом у моря");
+  await page.locator('[name="house_name"]').fill("Домик друзей");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "/private/tmp/lm-plan.png" });
+  await click("Создать дом");
+  await title("Домик друзей");
+  await page.locator(".stock-item").filter({ hasText: "Котёнок" }).click();
+  await page.locator('[data-zone="1"]').click({ position: { x: 140, y: 130 } });
   await page.locator(".placed").waitFor();
+  await page.locator(".stock-item").filter({ hasText: "Растение" }).click();
+  await page.locator('[data-zone="4"]').click({ position: { x: 187, y: 150 } });
+  await page.locator('.placed[title="Растение"]').waitFor();
+  await page
+    .locator('.placed[title="Котёнок"]')
+    .dragTo(page.locator('[data-zone="2"]'), {
+      targetPosition: { x: 110, y: 131 },
+    });
+  await btn("Котёнок · Игровая").waitFor();
+  await click("Стиль дома");
+  await click("Лесное шале");
+  await click("Сохранить изменения");
+  await btn("Котёнок · Игровая").waitFor();
   await page.reload();
-  await page.locator(".placed").waitFor();
+  await btn("Котёнок · Игровая").waitFor();
+  assert.equal(await page.locator(".placed").count(), 2);
+  assert.match(
+    await page.locator(".wallpaper").getAttribute("src"),
+    /house2.webp/,
+  );
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "/private/tmp/lm-doll.png" });
+  await click("Мой мир");
+  await page.locator(".home-house").waitFor();
+  assert.match(await page.locator(".home-house").innerText(), /Котёнок/);
+  await page.locator(".home-house").click();
+  await click("Игровая");
+  assert.equal(await page.locator(".placed").count(), 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "/private/tmp/lm-zoom.png" });
+  await click("Весь дом");
+  await page.locator('.placed[title="Котёнок"]').click();
+  await page.locator('[data-zone="3"]').click();
+  await btn("Котёнок · Кухня").waitFor();
+  await page.setViewportSize({ width: 1280, height: 890 });
+  await click("Моя комната");
+  await page.locator(".stock-item").filter({ hasText: "Котёнок" }).click();
+  await page.locator('[data-zone="0"]').click();
+  await btn("Котёнок · Моя комната").waitFor();
+  await click("Котёнок · Моя комната");
+  await click("Убрать в инвентарь");
+  await page.locator(".placed").waitFor({ state: "detached" });
+  console.log(
+    "Создание дома, два этажа, перетаскивание, стиль и инвентарь прошли",
+  );
   await click("Мой мир");
   await click("ЛогоПитомцы");
   await click("Поиграть");

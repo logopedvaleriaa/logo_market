@@ -36,7 +36,8 @@ import {
 } from "./common";
 import { client, call, message, offline } from "./connection";
 import type { State, Command } from "./model";
-import { Home, Album, House as Room, Pets, Awards, WorldDialog } from "./World";
+import { Home, Album, Pets, Awards, WorldDialog } from "./World";
+import { House as Room } from "./House";
 import { Admin, Manage, AdminDialog, Settings as Preferences } from "./Admin";
 import { Bank, BankDialog } from "./Bank";
 import { Shop, ShopDialog, Savings, Orders } from "./Shop";

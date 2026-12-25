@@ -103,6 +103,34 @@ test("База, права и покупки", async () => {
     await send("buy", { data: ["pet3"] });
     const pet = state.pets[0].id;
     await send("place", { id: pet, data: { x: 50, y: 50 } });
+    const old = structuredClone(state);
+    delete old.students[0].house_style;
+    delete old.students[0].house_name;
+    delete old.room[0].zone;
+    await send("restore", { data: old, student: undefined });
+    assert.equal(state.room[0].zone, 0);
+    await assert.rejects(
+      send("place", { id: pet, data: { zone: 2, x: 23, y: 76 } }),
+      /создайте дом/,
+    );
+    await assert.rejects(send("house", { title: " ", amount: 1 }));
+    await send("house", { title: "Дача", amount: 2 });
+    assert.equal(state.room[0].zone, 0);
+    await send("place", { id: pet, data: { zone: 2, x: 23, y: 76 } });
+    await send("house", { title: "У моря", amount: 1 });
+    await send("restore", { data: state, student: undefined });
+    assert.equal(state.students[0].house_style, 1);
+    assert.equal(state.students[0].house_name, "У моря");
+    assert.deepEqual(state.room, [{ id: pet, zone: 2, x: 23, y: 76 }]);
+    await assert.rejects(
+      send("place", { id: pet, data: { zone: 5, x: 25, y: 76 } }),
+    );
+    await send("place", { id: pet, data: { zone: 4, x: 66, y: 75 } });
+    assert.equal(state.room.length, 1);
+    assert.equal(state.room[0].zone, 4);
+    await send("remove", { id: pet });
+    assert.equal(state.room.length, 0);
+    await send("place", { id: pet, data: { zone: 3, x: 66, y: 75 } });
     await send("refund", { id: pet });
     assert.equal(state.room.length, 0);
     await assert.rejects(send("refund", { id: pet }));

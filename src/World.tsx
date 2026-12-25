@@ -23,14 +23,7 @@ import {
   Picture,
   uid,
 } from "./common";
-import {
-  colors,
-  interiors,
-  levels,
-  thresholds,
-  studio,
-  stickerLabel,
-} from "./model";
+import { colors, levels, thresholds, studio, stickerLabel } from "./model";
 import { Dream } from "./Shop";
 import { Count, pages, routes } from "./common";
 export function Home() {
@@ -38,6 +31,11 @@ export function Home() {
   const older = studio(s);
   const l = level(count),
     pet = db.pets.find((p) => p.id === s.favorite);
+  const residents = inv.filter(
+    (i) =>
+      i.goods.kind === "pet" &&
+      db.room.some((r) => r.id === i.id && r.zone > 0),
+  );
   const bg =
     s.style.background === "studio"
       ? "hero1"
@@ -139,6 +137,37 @@ export function Home() {
           <ChevronRight />
         </button>
       </div>
+      {s.house_style != null && (
+        <button
+          className="panel home-house"
+          aria-label={"Открыть дом " + s.house_name}
+          onClick={() => go("house")}
+        >
+          <img src={path("house" + s.house_style)} alt="" />
+          <span className="grow">
+            <small>ЛогоДом</small>
+            <strong>{s.house_name}</strong>
+            <small>
+              {residents.length
+                ? "Жители · " +
+                  residents
+                    .map(
+                      (i) =>
+                        db.pets.find((p) => p.id === i.id)?.nickname ||
+                        i.goods.name,
+                    )
+                    .join(", ")
+                : "Поселить друзей и расставить мебель"}
+            </small>
+          </span>
+          <span className="house-friends">
+            {residents.slice(0, 4).map((i) => (
+              <Art key={i.id} id={i.goods.image} size={66} />
+            ))}
+          </span>
+          <ChevronRight />
+        </button>
+      )}
       {db.events.some((e) => e.id === "wheel" && e.active) && (
         <button className="panel row" onClick={() => show("wheel")}>
           <Art id="tiles12" />
@@ -333,7 +362,7 @@ function NoItems({ text }: { text: string }) {
     </Empty>
   );
 }
-function Friend({ id }: { id: string }) {
+export function Friend({ id }: { id: string }) {
   const { db, inv } = useApp();
   const pet = db.pets.find((p) => p.id === id)!;
   return (
@@ -402,7 +431,7 @@ export function Pets() {
       <Heading
         action={
           <button onClick={() => go("house")}>
-            <HouseIcon /> В комнату
+            <HouseIcon /> В ЛогоДом
           </button>
         }
       >
@@ -506,127 +535,6 @@ export function Pets() {
             <Camera /> Сделать фото
           </button>
         </div>
-      </div>
-    </>
-  );
-}
-export function House() {
-  const { s, db, inv, send } = useApp();
-  const [id, pick] = useState("");
-  const choices = inv.filter((i) =>
-    ["pet", "toy", "furniture"].includes(i.goods.kind),
-  );
-  const here = choices.filter((i) => db.room.some((r) => r.id === i.id));
-  return (
-    <>
-      <Heading
-        action={
-          <select
-            value={s.interior === 4 ? 5 : s.interior}
-            onChange={(e) =>
-              send({ op: "interior", amount: Number(e.target.value) })
-            }
-          >
-            {interiors.map(
-              (name, i) =>
-                i !== 4 && (
-                  <option value={i} key={i}>
-                    {name}
-                  </option>
-                ),
-            )}
-          </select>
-        }
-      >
-        ЛогоДом
-      </Heading>
-      <div className="house">
-        <div
-          className="scene"
-          onClick={(e) => {
-            if (!id) return;
-            const b = e.currentTarget.getBoundingClientRect();
-            send({
-              op: "place",
-              id,
-              data: {
-                x: Math.min(
-                  90,
-                  Math.max(10, (100 * (e.clientX - b.x)) / b.width),
-                ),
-                y: Math.min(
-                  85,
-                  Math.max(15, (100 * (e.clientY - b.y)) / b.height),
-                ),
-              },
-            });
-            pick("");
-          }}
-        >
-          <img
-            src={path("rooms" + (s.interior === 4 ? 5 : s.interior))}
-            alt={interiors[s.interior]}
-          />
-          {here
-            .sort(
-              (a, b) =>
-                db.room.find((r) => r.id === a.id)!.y -
-                db.room.find((r) => r.id === b.id)!.y,
-            )
-            .map((i) => {
-              const pos = db.room.find((r) => r.id === i.id)!;
-              return (
-                <button
-                  className={"placed " + (id === i.id ? "picked" : "")}
-                  style={{ left: pos.x + "%", top: pos.y + "%" }}
-                  key={i.id}
-                  onClick={(e) => {
-                    if (!id) {
-                      e.stopPropagation();
-                      pick(i.id);
-                    }
-                  }}
-                >
-                  {i.goods.kind === "pet" ? (
-                    <Friend id={i.id} />
-                  ) : (
-                    <Art size="100%" id={i.goods.image} />
-                  )}
-                </button>
-              );
-            })}
-        </div>
-        <section className="panel">
-          <h3>Инвентарь</h3>
-          <p>
-            {id
-              ? "Нажми на место в комнате"
-              : "Выбери предмет или питомца, а затем место в комнате"}
-          </p>
-          <div className="row">
-            {choices.map((i) => (
-              <button
-                title={i.goods.name}
-                className={id === i.id ? "active" : ""}
-                onClick={() => pick(id === i.id ? "" : i.id)}
-                key={i.id}
-              >
-                <Art id={i.goods.image} />
-              </button>
-            ))}
-          </div>
-          {here.some((i) => i.id === id) && (
-            <button
-              onClick={() => {
-                send({ op: "remove", id });
-                pick("");
-              }}
-            >
-              Убрать в инвентарь
-            </button>
-          )}
-          {!choices.length && <NoItems text="Здесь будет мебель и питомцы" />}
-        </section>
       </div>
     </>
   );

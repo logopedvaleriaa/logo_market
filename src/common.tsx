@@ -45,7 +45,7 @@ export const uid = () => crypto.randomUUID();
 export function path(id: string) {
   return /^data:image\/(png|webp|jpeg);base64,/.test(id)
     ? id
-    : /^(tiles|pets|stuff|extra|hero|rooms)\d+$/.test(id)
+    : /^(tiles|pets|stuff|extra|hero|rooms|house)\d+$/.test(id)
       ? "./art/" + id + ".webp"
       : "./art/tiles12.webp";
 }

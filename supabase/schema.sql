@@ -53,6 +53,13 @@ set search_path = lm, pg_catalog;
 alter table lm.stickers drop constraint if exists stickers_amount_check;
 alter table lm.stickers add constraint stickers_amount_check check (amount<>0);
 
+-- ЛогоДом. Нулевая комната сохраняет исходную сцену ученика.
+alter table lm.students add column if not exists house_name text check (length(trim(house_name)) between 1 and 32);
+alter table lm.students add column if not exists house_style smallint check (house_style between 0 and 2);
+alter table lm.students drop constraint if exists house_complete;
+alter table lm.students add constraint house_complete check ((house_name is null)=(house_style is null));
+alter table lm.room add column if not exists zone smallint not null default 0 check (zone between 0 and 4);
+
 create or replace function lm.update_legacy_catalog() returns void language plpgsql set search_path=pg_catalog,lm as $$
 begin
  update products set availability='hidden' where id in ('choice1','choice2','choice3','choice4','choice5','choice6') and kind='coupon' and availability='active';
@@ -69,6 +76,9 @@ create or replace function lm.restore(doc jsonb) returns void language plpgsql s
 declare t text;
 begin
  if doc->>'version' is distinct from '1' then raise exception 'Неизвестный формат копии'; end if;
+ if jsonb_typeof(doc->'room')='array' then
+   doc:=jsonb_set(doc,'{room}',coalesce((select jsonb_agg('{"zone":0}'::jsonb||r) from jsonb_array_elements(doc->'room') r),'[]'::jsonb));
+ end if;
  delete from students; delete from products; delete from categories; delete from albums; delete from medals; delete from settings; delete from events;
  foreach t in array lm.names() loop
  if jsonb_typeof(doc->t) is distinct from 'array' then raise exception 'Повреждён раздел %',t; end if;
@@ -89,6 +99,7 @@ begin
  or exists(select from wallets w where balance<>coalesce((select sum(delta) from operations where student=w.student),0) or savings<>coalesce((select -sum(delta) from operations where student=w.student and kind='saving'),0))
  or exists(select from purchases p where not exists(select from operations where purchase=p.id and kind in ('buy','gift') and delta=-p.price) or (status='cancelled')<>(exists(select from operations where purchase=p.id and kind='refund' and delta=p.price)))
  or exists(select from inventory i join purchases p using(id) where p.status='cancelled' or i.product<>p.reward)
+ or exists(select from room r join inventory i using(id) join students s on s.id=i.student where r.zone>0 and s.house_style is null)
  then raise exception 'Копия не прошла проверку целостности'; end if;
 end$$;
 
@@ -239,12 +250,22 @@ begin
  update students set card=key where id=s;
  when 'avatar' then update students set style=f,avatar=cmd->>'image',color=cmd->>'color' where id=s;
  when 'interior' then update students set interior=n where id=s;
+ when 'house' then
+ if s is null or title is null or length(trim(title)) not between 1 and 32 or n is null or n not between 0 and 2 then
+   raise exception 'Выберите стиль и укажите название дома';
+ end if;
+ update students set house_name=trim(title),house_style=n where id=s;
  when 'pet','favorite','place','remove' then
  if not exists(select from inventory where student=s and id=key::uuid) then raise exception 'Объект не найден'; end if;
  if op='pet' then update pets set nickname=title,accessories=f where id=key::uuid;
  elsif op='favorite' then update students set favorite=key::uuid where id=s and exists(select from pets where id=key::uuid);
  elsif op='remove' then delete from room where id=key::uuid;
- else insert into room values(key::uuid,(f->>'x')::numeric,(f->>'y')::numeric) on conflict(id) do update set x=excluded.x,y=excluded.y; end if;
+ else
+   if not exists(select from pets where id=key::uuid) and not exists(select from furniture where id=key::uuid) then raise exception 'Выберите питомца, мебель или игрушку'; end if;
+   if (f->>'zone')::int>0 and st.house_style is null then raise exception 'Сначала создайте дом'; end if;
+   insert into room(id,x,y,zone) values(key::uuid,(f->>'x')::numeric,(f->>'y')::numeric,coalesce((f->>'zone')::int,0))
+   on conflict(id) do update set x=excluded.x,y=excluded.y,zone=excluded.zone;
+ end if;
  else raise exception 'Неизвестная операция';
  end case;
  if s is not null then perform lm.progress(s); end if;

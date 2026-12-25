@@ -22,6 +22,8 @@ export type Student = Named & {
   card: string;
   favorite: string;
   interior: number;
+  house_style: number | null;
+  house_name: string | null;
 };
 export type Wallet = {
   student: string;
@@ -80,7 +82,7 @@ export type State = {
   inventory: { id: string; student: string; product: string }[];
   pets: { id: string; nickname: string; accessories: string[] }[];
   furniture: { id: string }[];
-  room: { id: string; x: number; y: number }[];
+  room: { id: string; x: number; y: number; zone: number }[];
   awards: { student: string; medal: string; created: string }[];
   diary: { student: string; body: string; created: string }[];
 };
