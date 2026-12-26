@@ -26,8 +26,15 @@ import {
   download,
 } from "./common";
 import { colors, kinds, type Student, type State } from "./model";
-import { offline, client } from "./connection";
-import { transferData } from "./transfer";
+import {
+  offline,
+  local,
+  backup,
+  lock,
+  message,
+  legacyBackup,
+} from "./connection";
+import { unseal } from "./vault";
 import { Lines } from "./Bank";
 export function Admin() {
   const { db, show, go, send } = useApp();
@@ -76,11 +83,34 @@ export function Admin() {
       >
         Кабинет логопеда
       </Heading>
-      {offline && (
+      {offline ? (
         <p className="notice">
-          Демонстрационная база на этом устройстве. Используйте только
-          вымышленные профили.
+          Демонстрация с вымышленным профилем. Данные хранятся до выхода из
+          примера.
         </p>
+      ) : (
+        <div className="panel stack">
+          <b>
+            {local ? "Кабинет на компьютере" : "Кабинет на этом устройстве"}
+          </b>
+          <span>
+            {local
+              ? "Чтобы открыть кабинет на GitHub Pages, скачайте копию и выберите её при первом входе на сайте."
+              : "Прогресс сохраняется в этом браузере. Перед сменой устройства и очисткой браузера скачайте копию."}
+          </span>
+          <div className="row">
+            <SaveCopy />
+            {local && (
+              <a
+                href="https://logopedvaleriaa.github.io/logo_market/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Открыть сайт
+              </a>
+            )}
+          </div>
+        </div>
       )}
       <div className="products">
         {["Активные ученики", "Начислено LC", "Покупки", "К выдаче"].map(
@@ -693,6 +723,35 @@ export function AdminDialog() {
     </Modal>
   );
 }
+async function saveCopy() {
+  download("ЛогоМаркет-" + today() + ".backup.json", await backup());
+}
+function SaveCopy() {
+  const [error, warn] = useState("");
+  const [saving, wait] = useState(false);
+  const { busy } = useApp();
+  return (
+    <>
+      <button
+        disabled={busy || saving}
+        onClick={async () => {
+          wait(true);
+          warn("");
+          try {
+            await saveCopy();
+          } catch (e) {
+            warn(message(e));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        Скачать защищённую копию
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
 export function Settings({
   sound,
   muted,
@@ -703,15 +762,9 @@ export function Settings({
   reduce: () => void;
 }) {
   const { db, send, reduced, busy } = useApp();
-  const canTransfer = !offline && db.revision === 1 && db.students.length === 0;
-  const [selected, choose] = useState<Set<string>>();
-  const [fileError, setFileError] = useState(false);
-  const [backup, select] = useState<State>();
-  const save = () =>
-    download(
-      "ЛогоМаркет-" + today() + ".backup.json",
-      JSON.stringify({ mode: offline ? "demo" : "live", data: db }),
-    );
+  const [error, warn] = useState("");
+  const [loading, wait] = useState(false);
+  const [copy, select] = useState<State>();
   return (
     <Modal title="Настройки">
       <div className="stack">
@@ -719,144 +772,92 @@ export function Settings({
         <button onClick={reduce}>
           Меньше анимаций · {reduced ? "да" : "нет"}
         </button>
-        <h3>Резервная копия</h3>
-        <small>
-          Файл содержит личные данные. Храните его в защищённом месте.
-        </small>
-        <button onClick={save}>Скачать JSON</button>
-        <label>
-          {canTransfer
-            ? "Перенести с компьютера или восстановить из JSON"
-            : "Восстановить из JSON"}
-          <input
-            type="file"
-            accept=".json"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              select(undefined);
-              choose(undefined);
-              setFileError(false);
-              if (!file) return;
-              try {
-                const parsed = JSON.parse(await file.text());
-                const transfer = canTransfer && parsed.mode === "demo";
-                if (
-                  (!transfer && parsed.mode !== (offline ? "demo" : "live")) ||
-                  parsed.data.version !== 1 ||
-                  Object.entries(db).some(
-                    ([key, value]) =>
-                      Array.isArray(value) && !Array.isArray(parsed.data[key]),
-                  )
-                )
-                  throw Error();
-                if (transfer) {
-                  const source: State = parsed.data;
-                  if (
-                    !source.students.length ||
-                    source.students.some(
-                      (s) =>
-                        typeof s.id !== "string" || typeof s.name !== "string",
-                    )
-                  )
-                    throw Error();
-                  const ids = new Set(
-                    source.students
-                      .filter(
-                        (s) =>
-                          s.note !==
-                          "Вымышленный профиль для знакомства с ЛогоМаркетом.",
-                      )
-                      .map((s) => s.id),
-                  );
-                  transferData(source, ids);
-                  choose(ids);
-                }
-                select(parsed.data);
-              } catch {
-                setFileError(true);
-              }
-            }}
-          />
-        </label>
-        {fileError && <p role="alert">Проверьте файл и режим базы</p>}
-        {backup && selected && canTransfer && (
+        {!offline && (
           <>
-            <h3>Перенос в закрытый кабинет</h3>
+            <h3>Перенос и восстановление</h3>
             <small>
-              Проверьте список и исключите тестовые профили. Вместе с прогрессом
-              перенесутся заметки, архив, ассортимент и настройки магазина из
-              файла. Копия на компьютере сохранится.
+              Данные хранятся только в этом браузере. Для открытия копии
+              потребуется пароль, действовавший при её создании.
             </small>
-            {backup.students.map((s) => (
-              <label className="row" key={s.id}>
-                <input
-                  type="checkbox"
-                  checked={selected.has(s.id)}
-                  onChange={(e) => {
-                    const ids = new Set(selected);
-                    if (e.target.checked) ids.add(s.id);
-                    else ids.delete(s.id);
-                    choose(ids);
-                  }}
-                />
-                {s.name}
-                {s.archived ? " · архив" : ""} ·{" "}
-                {backup.wallets.find((w) => w.student === s.id)?.balance} LC
-              </label>
-            ))}
-            <button
-              className="primary"
-              disabled={busy || !selected.size}
-              onClick={() =>
-                send(
-                  {
-                    op: "migrate",
-                    student: undefined,
-                    data: transferData(backup, selected),
-                  },
-                  "Прогресс перенесён",
-                )
-              }
-            >
-              Перенести профили · {selected.size}
-            </button>
-          </>
-        )}
-        {backup && !selected && (
-          <>
-            <p>
-              Заменить все данные? Профилей в копии · {backup.students.length}.
-              Перед заменой будет скачана текущая копия.
-            </p>
-            <button
-              className="danger"
-              onClick={() => {
-                save();
-                send({ op: "restore", student: undefined, data: backup });
+            <SaveCopy />
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                wait(true);
+                warn("");
+                select(undefined);
+                try {
+                  const text = await (f.get("file") as File).text();
+                  const data =
+                    local && f.has("old")
+                      ? legacyBackup(text)
+                      : (await unseal(text, String(f.get("password")))).state;
+                  select(data);
+                } catch (e) {
+                  warn(message(e));
+                } finally {
+                  wait(false);
+                }
+              }}
+              onChange={() => {
+                select(undefined);
+                warn("");
               }}
             >
-              Подтвердить замену
-            </button>
+              <label>
+                Восстановить из файла
+                <input type="file" name="file" accept=".json" required />
+              </label>
+              {local && (
+                <label className="row">
+                  <input type="checkbox" name="old" />
+                  Старая копия без пароля
+                </label>
+              )}
+              <label>
+                Пароль копии
+                <input name="password" type="password" autoComplete="off" />
+              </label>
+              <button disabled={busy || loading}>Проверить копию</button>
+            </form>
+            {error && <p role="alert">{error}</p>}
+            {copy && (
+              <>
+                <p>
+                  Профилей сейчас · {db.students.length}. В файле ·{" "}
+                  {copy.students.length}. Все данные в этом браузере будут
+                  заменены. Сначала сохранится копия. Пароль кабинета останется
+                  прежним.
+                </p>
+                <button
+                  className="danger"
+                  disabled={busy || loading}
+                  onClick={async () => {
+                    wait(true);
+                    warn("");
+                    try {
+                      await saveCopy();
+                      await send(
+                        { op: "restore", student: undefined, data: copy },
+                        "Копия восстановлена",
+                      );
+                    } catch (e) {
+                      warn(message(e));
+                    } finally {
+                      wait(false);
+                    }
+                  }}
+                >
+                  Подтвердить замену
+                </button>
+              </>
+            )}
           </>
         )}
-        {client && (
-          <button
-            onClick={() => {
-              sessionStorage.setItem("tryDemo", offline ? "0" : "1");
-              location.hash = offline ? "admin" : "home";
-              location.reload();
-            }}
-          >
-            {offline
-              ? "Вернуться к рабочей базе"
-              : "Открыть вымышленный профиль"}
-          </button>
-        )}
-        {client && (
-          <button onClick={() => client?.auth.signOut({ scope: "local" })}>
-            Выйти из аккаунта
-          </button>
-        )}
+        <button disabled={busy || loading} onClick={lock}>
+          {offline ? "Выйти из примера" : "Закрыть кабинет"}
+        </button>
       </div>
     </Modal>
   );

@@ -1843,3 +1843,54 @@ body[data-reduced="true"] *:after {
     display: none;
   }
 }
+.auth section {
+  min-width: 0;
+  gap: 18px;
+}
+.auth section form,
+.auth section fieldset {
+  min-width: 0;
+}
+.auth input[type="file"],
+dialog input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.auth fieldset {
+  border: 1px solid #e8dac7;
+  border-radius: 16px;
+  max-height: 210px;
+  overflow: auto;
+}
+.auth fieldset label {
+  margin: 9px 0;
+}
+.auth summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.auth details[open] summary {
+  margin-bottom: 10px;
+}
+.auth [role="alert"] {
+  color: #a03928;
+}
+.panel a {
+  color: var(--ink);
+  font-weight: 700;
+}
+@media (max-width: 820px) {
+  .auth {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .auth section,
+  .auth > div {
+    width: 100%;
+  }
+  .auth section {
+    padding: 22px;
+  }
+}

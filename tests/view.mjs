@@ -8,6 +8,7 @@ page.on("console", (m) => {
   if (m.type() === "error") console.log(m.text());
 });
 await page.goto("http://127.0.0.1:5173/");
+await page.getByText("Попробовать с Мишей").click();
 await page.waitForTimeout(3400);
 console.log((await page.locator("body").innerText()).slice(0, 600));
 for (const width of [1440, 1024, 390]) {

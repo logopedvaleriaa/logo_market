@@ -13,7 +13,7 @@ import {
   Store,
   Wallet,
   ShoppingBag,
-  CloudCheck,
+  HardDrive,
   LoaderCircle,
   ChevronLeft,
   Settings,
@@ -34,7 +34,7 @@ import {
   type Popup,
   type Context,
 } from "./common";
-import { client, call, message, offline } from "./connection";
+import { lock as closeCabinet, call, message, offline } from "./connection";
 import type { State, Command } from "./model";
 import { Home, Album, Pets, Awards, WorldDialog } from "./World";
 import { House as Room } from "./House";
@@ -102,11 +102,7 @@ function App() {
         {error && (
           <>
             <button onClick={() => location.reload()}>Повторить</button>
-            {client && (
-              <button onClick={() => client?.auth.signOut({ scope: "local" })}>
-                Выйти
-              </button>
-            )}
+            <button onClick={closeCabinet}>Закрыть кабинет</button>
           </>
         )}
       </main>
@@ -428,8 +424,14 @@ function Workspace({ db, update }: { db: State; update: (s: State) => void }) {
           {!present && (
             <div className="row">
               {offline && <span>Демо</span>}
-              {busy ? <LoaderCircle /> : <CloudCheck size={18} />}
-              {busy ? "Сохраняем…" : error ? "Ошибка" : "Сохранено"}
+              {busy ? <LoaderCircle /> : <HardDrive size={18} />}
+              {busy
+                ? "Сохраняем…"
+                : error
+                  ? "Ошибка"
+                  : offline
+                    ? "Сохранено"
+                    : "Сохранено в браузере"}
               {!admin && (
                 <button className="link" onClick={() => go("admin")}>
                   <Users size={17} /> Ученики

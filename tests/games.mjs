@@ -39,6 +39,7 @@ const activities = [
 ];
 try {
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5173/");
+  await page.getByText("Попробовать с Мишей").click();
   await click("Магазин");
   await page.locator(".product").first().waitFor();
   await page.evaluate(() => document.fonts.ready);

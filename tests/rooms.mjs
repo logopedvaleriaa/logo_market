@@ -1,16 +1,14 @@
 import { webkit, chromium } from "playwright";
 import assert from "node:assert/strict";
 const engine = process.env.WEBKIT ? webkit : chromium;
-const browser = await engine.launch(
-  engine === chromium
-    ? { executablePath: process.env.CHROMIUM_PATH }
-    : { executablePath: process.env.WEBKIT_PATH },
-);
+const browser = await engine.launchPersistentContext("", {
+  executablePath:
+    engine === webkit ? process.env.WEBKIT_PATH : process.env.CHROMIUM_PATH,
+  viewport: { width: 1204, height: 900 },
+  deviceScaleFactor: 2,
+});
 try {
-  const page = await browser.newPage({
-    viewport: { width: 1204, height: 900 },
-    deviceScaleFactor: 2,
-  });
+  const page = await browser.newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
@@ -33,6 +31,7 @@ try {
     );
   };
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5173/");
+  await page.getByText("Попробовать с Мишей").click();
   await click("ЛогоДом");
   await click("Создать дом");
   await click("Моя комната");

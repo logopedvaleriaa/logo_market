@@ -1,218 +1,230 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { client, offline, message } from "./connection";
+import {
+  initialize,
+  inspect,
+  legacyBackup,
+  local,
+  offline,
+  unlock,
+  message,
+} from "./connection";
 import { Art, Brand } from "./common";
-const recovery = location.hash.includes("type=recovery");
+import { transferData } from "./transfer";
+import { type State } from "./model";
 export function Auth({ children }: { children: ReactNode }) {
-  const [step, stage] = useState(
-    client ? "loading" : offline ? "ok" : "config",
-  );
+  const [step, stage] = useState<
+    "loading" | "unlock" | "import" | "create" | "ok"
+  >(offline ? "ok" : "loading");
   const [error, warn] = useState("");
-  const [factor, setFactor] = useState("");
-  const [qr, setQR] = useState("");
   const [busy, wait] = useState(false);
-  const [reset, setReset] = useState(recovery);
-  async function check(force = false) {
-    if (!client) return;
-    const {
-      data: { session },
-    } = await client.auth.getSession();
-    if (!session) {
-      stage("login");
-      return;
-    }
-    const { data, error } =
-      await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error) throw error;
-    if (data.currentLevel === "aal2" && data.nextLevel === "aal2") {
-      stage(force || reset ? "password" : "ok");
-      return;
-    }
-    const factors = await client.auth.mfa.listFactors();
-    if (factors.error) throw factors.error;
-    if (factors.data.totp.length) {
-      setFactor(factors.data.totp[0].id);
-      setQR("");
-      stage("code");
-    } else stage("setup");
+  const [source, show] = useState<State>();
+  const [ids, set] = useState(new Set<string>());
+  function load(data: State) {
+    show(data);
+    set(
+      new Set(
+        data.students
+          .filter(
+            (s) =>
+              s.note !== "Вымышленный профиль для знакомства с ЛогоМаркетом.",
+          )
+          .map((s) => s.id),
+      ),
+    );
   }
   useEffect(() => {
-    if (!client) return;
-    const { data } = client.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
-        sessionStorage.removeItem("live:profile");
-        sessionStorage.removeItem("live:present");
-        history.replaceState(null, "", location.pathname);
-        stage("login");
-        setQR("");
-        setReset(false);
-      }
-      if (event === "PASSWORD_RECOVERY") {
-        setReset(true);
-        setTimeout(() => check(true).catch(() => stage("login")), 0);
-      }
-    });
-    check().catch(() => {
-      stage("login");
-      warn("Не удалось проверить сессию");
-    });
-    return () => data.subscription.unsubscribe();
+    if (offline) return;
+    inspect()
+      .then(({ exists, old }) => {
+        if (old) load(old);
+        stage(exists ? "unlock" : local ? "create" : "import");
+      })
+      .catch((e) => warn(message(e)));
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
   }, []);
   if (step === "ok") return children;
-  const names: Record<string, string> = {
-    login: "Вход для логопеда",
-    loading: "Проверяем вход…",
-    forgot: "Восстановление пароля",
-    password: "Новый пароль",
-    setup: "Настройка второго фактора",
-    code: "Подтверждение входа",
-    config: "Готовим кабинет к открытию",
-    sent: "Проверьте почту",
-  };
+  const create = step === "create";
   return (
     <main className="auth">
       <section className="panel">
         <Brand />
-        <h2>{names[step]}</h2>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!client || busy) return;
-            const form = new FormData(e.currentTarget),
-              email = String(form.get("email")).trim(),
-              password = String(form.get("password"));
-            warn("");
-            wait(true);
-            try {
-              if (step === "login") {
-                const { error } = await client.auth.signInWithPassword({
-                  email,
-                  password,
-                });
-                if (error) throw Error("Проверьте почту и пароль");
-                history.replaceState(null, "", location.pathname);
-                await check();
-              } else if (step === "setup") {
-                const { data, error } = await client.auth.mfa.enroll({
-                  factorType: "totp",
-                  friendlyName: "ЛогоМаркет " + Date.now(),
-                  issuer: "ЛогоМаркет",
-                });
-                if (error) throw error;
-                setFactor(data.id);
-                setQR(data.totp.qr_code);
-                stage("code");
-              } else if (step === "code") {
-                const { error } = await client.auth.mfa.challengeAndVerify({
-                  factorId: factor,
-                  code: String(form.get("code")),
-                });
-                if (error) throw Error("Проверьте код из приложения");
-                await check();
-              } else if (step === "forgot") {
-                const { error } = await client.auth.resetPasswordForEmail(
-                  email,
-                  { redirectTo: location.origin + location.pathname },
-                );
-                if (error) throw error;
-                stage("sent");
-              } else if (step === "password") {
-                const { error } = await client.auth.updateUser({ password });
-                if (error) throw error;
-                setReset(false);
+        <h2>
+          {
+            {
+              create: "Защитить кабинет",
+              unlock: "Вход для логопеда",
+              import: "Открыть кабинет",
+              loading: error ? "Сохранение недоступно" : "Проверяем хранилище…",
+            }[step]
+          }
+        </h2>
+        {step === "loading" ? (
+          error && (
+            <>
+              <p role="alert">{error}</p>
+              <button onClick={() => location.reload()}>Повторить</button>
+            </>
+          )
+        ) : (
+          <form
+            key={step}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (busy) return;
+              const f = new FormData(e.currentTarget),
+                password = String(f.get("password"));
+              wait(true);
+              warn("");
+              try {
+                if (create) {
+                  if (password !== f.get("repeat"))
+                    throw Error("Пароли не совпадают");
+                  await initialize(
+                    password,
+                    source ? transferData(source, ids) : undefined,
+                  );
+                } else if (step === "import")
+                  await initialize(password, undefined, f.get("file") as File);
+                else await unlock(password);
+                show(undefined);
                 stage("ok");
+              } catch (e) {
+                warn(message(e));
+              } finally {
+                wait(false);
               }
-            } catch (err) {
-              warn(message(err));
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          {step === "config" && (
-            <p>
-              Вход откроется после подключения базы данных. Пока продолжайте
-              занятия в локальной версии ЛогоМаркета.
-            </p>
-          )}
-          {step === "sent" && (
-            <p>Откройте ссылку из письма для смены пароля.</p>
-          )}
-          {["login", "forgot"].includes(step) && (
+            }}
+          >
+            {create && (
+              <>
+                <p>
+                  Придумайте пароль для сохранения прогресса. Сохраните его в
+                  надёжном месте. Восстановить пароль по почте нельзя.
+                </p>
+                {source && (
+                  <fieldset>
+                    <legend>Перенести профили · {ids.size}</legend>
+                    {source.students.map((s) => (
+                      <label key={s.id} className="row">
+                        <input
+                          type="checkbox"
+                          checked={ids.has(s.id)}
+                          onChange={(e) => {
+                            const selection = new Set(ids);
+                            if (e.target.checked) selection.add(s.id);
+                            else selection.delete(s.id);
+                            set(selection);
+                          }}
+                        />
+                        {s.name}
+                        {s.archived ? " · архив" : ""} ·{" "}
+                        {
+                          source.wallets.find((w) => w.student === s.id)
+                            ?.balance
+                        }{" "}
+                        LC
+                      </label>
+                    ))}
+                    <small>Исходная копия останется в браузере.</small>
+                  </fieldset>
+                )}
+                <details>
+                  <summary>Выбрать старую копию JSON</summary>
+                  <input
+                    type="file"
+                    name="legacy"
+                    accept=".json"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      wait(true);
+                      try {
+                        load(legacyBackup(await file.text()));
+                        warn("");
+                      } catch {
+                        e.target.value = "";
+                        warn("Проверьте файл ЛогоМаркета");
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  />
+                </details>
+              </>
+            )}
+            {step === "import" && (
+              <>
+                <p>
+                  На этом устройстве выберите защищённую копию из настроек
+                  ЛогоМаркета. Файл откроется в браузере.
+                </p>
+                <label>
+                  Файл кабинета
+                  <input name="file" type="file" required accept=".json" />
+                </label>
+              </>
+            )}
             <label>
-              Электронная почта
-              <input type="email" name="email" required autoComplete="email" />
-            </label>
-          )}
-          {["login", "password"].includes(step) && (
-            <label>
-              Пароль
+              {create ? "Придумайте пароль" : "Пароль кабинета"}
               <input
-                type="password"
                 name="password"
+                type="password"
+                autoComplete={create ? "new-password" : "current-password"}
+                minLength={12}
                 required
-                minLength={step === "login" ? 1 : 10}
-                autoComplete={
-                  step === "login" ? "current-password" : "new-password"
-                }
+                placeholder={create ? "Не меньше 12 символов" : undefined}
               />
             </label>
-          )}
-          {step === "setup" && (
-            <p>
-              Подключите приложение-аутентификатор. Для каждого входа
-              понадобится код из него.
-            </p>
-          )}
-          {step === "code" && (
-            <>
-              {qr && (
-                <>
-                  <p>Отсканируйте QR-код в приложении-аутентификаторе</p>
-                  <img width={210} src={qr} alt="QR-код" />
-                </>
-              )}
+            {create && (
               <label>
-                Код из 6 цифр
+                Повторите пароль
                 <input
-                  name="code"
+                  name="repeat"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
                   required
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  autoComplete="one-time-code"
                 />
               </label>
-            </>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {!["loading", "sent", "config"].includes(step) && (
+            )}
+            {error && <p role="alert">{error}</p>}
             <button className="primary" disabled={busy}>
-              {step === "login"
-                ? "Войти"
-                : step === "setup"
-                  ? "Получить QR-код"
-                  : "Продолжить"}
+              {busy ? "Открываем…" : create ? "Сохранить кабинет" : "Войти"}
             </button>
-          )}
-        </form>
-        {step === "login" && (
-          <button
-            onClick={() => {
-              warn("");
-              stage("forgot");
-            }}
-          >
-            Забыли пароль?
-          </button>
+            <small>
+              Автосохранение в этом браузере. Для переноса на другое устройство
+              скачайте свежую копию.
+            </small>
+          </form>
         )}
-        {["sent", "forgot", "code", "setup", "password"].includes(step) && (
+        {local && (step === "create" || step === "import") && (
+          <>
+            <button
+              disabled={busy}
+              onClick={() => {
+                warn("");
+                stage(create ? "import" : "create");
+              }}
+            >
+              {create ? "Открыть защищённую копию" : "Вернуться к созданию"}
+            </button>
+          </>
+        )}
+        {local && step !== "loading" && (
           <button
+            className="link"
+            disabled={busy}
             onClick={() => {
-              void client?.auth.signOut({ scope: "local" });
-              warn("");
-              stage("login");
+              sessionStorage.setItem("lm-example", "1");
+              location.hash = "home";
+              location.reload();
             }}
           >
-            Назад ко входу
+            Попробовать с Мишей
           </button>
         )}
       </section>

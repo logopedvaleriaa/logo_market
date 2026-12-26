@@ -29,6 +29,7 @@ const buy = async (name, price) => {
 };
 try {
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5173/");
+  await page.getByText("Попробовать с Мишей").click();
   await title(/Привет/);
   await click("Начислить");
   await click("Наклейки", dlg);
