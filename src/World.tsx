@@ -648,6 +648,7 @@ export function WorldDialog() {
               "pets0",
               "pets1",
               "pets5",
+              "pets16",
               ...inv
                 .filter((i) => i.goods.kind === "avatar")
                 .map((i) => i.goods.image),

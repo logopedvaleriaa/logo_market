@@ -109,7 +109,17 @@ test("База, права и покупки", async () => {
     delete old.students[0].house_name;
     delete old.room[0].zone;
     delete old.inventory[0].scale_pct;
+    old.products = old.products.filter((row) => row.id !== "pet12");
     await send("restore", { data: old, student: undefined });
+    const horse = state.products.find((row) => row.id === "pet12");
+    assert.deepEqual(
+      horse,
+      seed().products.find((row) => row.id === "pet12"),
+    );
+    assert.equal(horse.name, "Лошадь");
+    await send("product", {
+      data: { ...horse, price: 37, availability: "hidden" },
+    });
     assert.equal(state.room[0].zone, 0);
     assert.equal(state.inventory[0].scale_pct, 100);
     await assert.rejects(send("resize", { id: pet, amount: 49 }), /размер/);
@@ -127,6 +137,10 @@ test("База, права и покупки", async () => {
     await send("house", { title: "У моря", amount: 1 });
     await send("restore", { data: state, student: undefined });
     assert.equal(state.students[0].house_style, 1);
+    assert.deepEqual(
+      state.products.filter((row) => row.id === "pet12"),
+      [{ ...horse, price: 37, availability: "hidden" }],
+    );
     assert.equal(state.inventory[0].scale_pct, 135);
     assert.equal(state.students[0].house_name, "У моря");
     assert.deepEqual(state.room, [{ id: pet, zone: 2, x: 23, y: 76 }]);

@@ -261,6 +261,40 @@ try {
         await page.screenshot({ path: "/private/tmp/lm-" + route + ".png" });
     }
   }
+  await click("Мой мир");
+  await click("Начислить");
+  await dlg.locator('input[type="number"]').fill("20");
+  await click("Начислить", dlg);
+  await dlg.waitFor({ state: "hidden" });
+  await buy("Лошадь", 25);
+  await click("Мой мир");
+  await click("ЛогоПитомцы");
+  await click("Лошадь");
+  await title("Лошадь");
+  await page
+    .locator('.scene .friend > img[src$="pets16.webp"]')
+    .evaluate((img) => img.decode());
+  await click("Имя и гардероб");
+  await dlg.locator("input").fill("Искорка");
+  await click("Сохранить");
+  await title("Искорка");
+  await click("В ЛогоДом");
+  await click("Игровая");
+  await page.locator(".stock-item").filter({ hasText: "Искорка" }).click();
+  await page.locator('[data-zone="2"]').click();
+  await btn("Искорка · Игровая").waitFor();
+  await page.reload();
+  await btn("Искорка · Игровая").waitFor();
+  await click("Игровая");
+  await page
+    .locator('.placed img[src$="pets16.webp"]')
+    .evaluate((img) => img.decode());
+  if (process.env.HORSE_PREVIEW)
+    await page.screenshot({
+      path: process.env.HORSE_PREVIEW,
+      animations: "disabled",
+    });
+  console.log("Лошадь куплена, переименована и поселена в доме");
   assert.deepEqual(errors, []);
   console.log("Все экраны без переполнения и ошибок консоли");
 } catch (err) {

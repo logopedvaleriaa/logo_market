@@ -1721,6 +1721,23 @@ body[data-reduced="true"] *:after {
 .pet span.eyes {
   top: 36%;
 }
+.friend span.eyes.pet12 {
+  inset: 28.5% 35.5% auto 35%;
+  height: 9%;
+}
+.eyes.pet12 i {
+  width: 31%;
+  background: #e89351;
+}
+.eyes.pet12 i:first-child {
+  transform: translateY(28%);
+}
+.friend:has(.pet12) .wear1 {
+  top: 18%;
+  left: 23%;
+  width: 53%;
+  transform: rotate(-7deg);
+}
 .celebrate img {
   filter: drop-shadow(0 3px 6px #efb42660);
 }

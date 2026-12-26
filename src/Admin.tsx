@@ -454,6 +454,7 @@ export function AdminDialog() {
               "pets0",
               "pets1",
               "pets5",
+              "pets16",
               "pets8",
               "stuff13",
               "extra11",

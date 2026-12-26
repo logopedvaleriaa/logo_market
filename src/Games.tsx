@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Art, Modal, useApp, path } from "./common";
 import {
+  characters,
   lessonGames,
   shortGames,
   ticketGame,
@@ -33,20 +34,7 @@ function shuffle<T>(list: T[]) {
   return result;
 }
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-const creatures = [
-  "Котёнок",
-  "Щенок",
-  "Аксолотль",
-  "Дракончик",
-  "Единорог",
-  "Лисёнок",
-  "Панда",
-  "Капибара",
-  "Кролик",
-  "Совёнок",
-  "Динозаврик",
-  "Робот",
-];
+const creatures = characters.map((c) => c.name);
 const pickFriends = () => shuffle(range(creatures.length));
 const games: Record<GameId, () => React.JSX.Element> = {
   cross: Cross,
@@ -247,7 +235,7 @@ function Memory() {
                 } else pick([...pair, i]);
               }}
             >
-              {visible ? <Art id={"pets" + id} size="85%" /> : i + 1}
+              {visible ? <Art id={characters[id].image} size="85%" /> : i + 1}
             </button>
           );
         })}
@@ -282,7 +270,7 @@ function Who() {
               )
             }
           >
-            <Art id={"pets" + id} size="90%" />
+            <Art id={characters[id].image} size="90%" />
           </button>
         ))}
       </div>
@@ -311,7 +299,7 @@ function Missing() {
             {gone === id && !won ? (
               <HelpCircle />
             ) : (
-              <Art id={"pets" + id} size="82%" />
+              <Art id={characters[id].image} size="82%" />
             )}
           </div>
         ))}
@@ -321,7 +309,7 @@ function Missing() {
           Я запомнил
         </button>
       ) : won ? (
-        <Done text={creatures[gone] + " нашёлся!"} />
+        <Done text={"Верно! Это " + creatures[gone].toLowerCase() + "!"} />
       ) : (
         <>
           <div className="row">
@@ -420,7 +408,7 @@ function Detail() {
             width: revealed ? "90%" : "260%",
             transform: revealed ? "none" : "translate(11%, 18%)",
           }}
-          src={path("pets" + list[index])}
+          src={path(characters[list[index]].image)}
           alt="Фрагмент"
         />
       </div>
@@ -958,7 +946,7 @@ function Duel() {
                     onClick={() => score([...points, Number(i === r.i)])}
                   >
                     <Art
-                      id={"pets" + r.pets[side && i === r.i ? 9 : i]}
+                      id={characters[r.pets[side && i === r.i ? 9 : i]].image}
                       size="96%"
                     />
                   </button>

@@ -344,6 +344,75 @@ const presents = [
   ],
 ] as const;
 
+// Positions are persistent product IDs. Images 12–15 belong to other collections.
+export const characters = [
+  {
+    name: "Котёнок",
+    price: 15,
+    image: "pets0",
+  },
+  {
+    name: "Щенок",
+    price: 15,
+    image: "pets1",
+  },
+  {
+    name: "Аксолотль",
+    price: 20,
+    image: "pets2",
+  },
+  {
+    name: "Дракончик",
+    price: 20,
+    image: "pets3",
+  },
+  {
+    name: "Единорог",
+    price: 50,
+    image: "pets4",
+  },
+  {
+    name: "Лисёнок",
+    price: 20,
+    image: "pets5",
+  },
+  {
+    name: "Панда",
+    price: 20,
+    image: "pets6",
+  },
+  {
+    name: "Капибара",
+    price: 25,
+    image: "pets7",
+  },
+  {
+    name: "Кролик",
+    price: 15,
+    image: "pets8",
+  },
+  {
+    name: "Совёнок",
+    price: 20,
+    image: "pets9",
+  },
+  {
+    name: "Динозаврик",
+    price: 25,
+    image: "pets10",
+  },
+  {
+    name: "Маленький робот",
+    price: 30,
+    image: "pets11",
+  },
+  {
+    name: "Лошадь",
+    price: 25,
+    image: "pets16",
+  },
+] as const;
+
 export function seed(): State {
   const products: Product[] = [];
   const categories = [
@@ -385,29 +454,16 @@ export function seed(): State {
       prize,
     });
   }
-  [
-    "Котёнок",
-    "Щенок",
-    "Аксолотль",
-    "Дракончик",
-    "Единорог",
-    "Лисёнок",
-    "Панда",
-    "Капибара",
-    "Кролик",
-    "Совёнок",
-    "Динозаврик",
-    "Маленький робот",
-  ].forEach((name, i) =>
+  characters.forEach(({ name, price, image }, i) =>
     add(
       "pet" + i,
       name,
-      [15, 15, 20, 20, 50, 20, 20, 25, 15, 20, 25, 30][i],
-      "pets" + i,
+      price,
+      image,
       1,
       "pet",
       "Новый друг для твоего домика",
-      [3, 4].includes(i),
+      [3, 4, 12].includes(i),
     ),
   );
   choices.forEach(([id, name, price, note], i) =>

@@ -64,6 +64,10 @@ alter table lm.inventory add column if not exists scale_pct smallint not null de
 
 create or replace function lm.update_legacy_catalog() returns void language plpgsql set search_path=pg_catalog,lm as $$
 begin
+ insert into products(id,name,description,price,image,category,kind,availability,featured)
+ select 'pet12','Лошадь','Новый друг для твоего домика',25,'pets16','cat1','pet','active',true
+ where exists(select from categories where id='cat1')
+ on conflict(id) do nothing;
  update products set availability='hidden' where id in ('choice1','choice2','choice3','choice4','choice5','choice6') and kind='coupon' and availability='active';
  update products set name='Морская',image='pets15' where id='card2' and name='Космическая';
  update products set name='Пейзаж',image='stuff8',description='Неделя творчества' where id='season5' and name='Ракета';
