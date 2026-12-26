@@ -34,6 +34,7 @@ import {
   message,
   legacyBackup,
 } from "./connection";
+import { openSite } from "./move";
 import { unseal } from "./vault";
 import { Lines } from "./Bank";
 export function Admin() {
@@ -88,30 +89,9 @@ export function Admin() {
           Демонстрация с вымышленным профилем. Данные хранятся до выхода из
           примера.
         </p>
-      ) : (
-        <div className="panel stack">
-          <b>
-            {local ? "Кабинет на компьютере" : "Кабинет на этом устройстве"}
-          </b>
-          <span>
-            {local
-              ? "Чтобы открыть кабинет на GitHub Pages, скачайте копию и выберите её при первом входе на сайте."
-              : "Прогресс сохраняется в этом браузере. Перед сменой устройства и очисткой браузера скачайте копию."}
-          </span>
-          <div className="row">
-            <SaveCopy />
-            {local && (
-              <a
-                href="https://logopedvaleriaa.github.io/logo_market/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Открыть сайт
-              </a>
-            )}
-          </div>
-        </div>
-      )}
+      ) : local ? (
+        <MoveToSite />
+      ) : null}
       <div className="products">
         {["Активные ученики", "Начислено LC", "Покупки", "К выдаче"].map(
           (t, i) => (
@@ -723,6 +703,41 @@ export function AdminDialog() {
     </Modal>
   );
 }
+function MoveToSite() {
+  const { busy } = useApp();
+  const [waiting, wait] = useState(false);
+  const [info, notify] = useState("");
+  return (
+    <div className="panel stack">
+      <b>Кабинет на компьютере</b>
+      <span role="status">
+        {info ||
+          "Перенесите учеников и их прогресс на сайт в этом браузере. Исходные данные останутся здесь."}
+      </span>
+      <div className="row">
+        <button
+          className="primary"
+          disabled={busy || waiting}
+          onClick={async () => {
+            wait(true);
+            notify(
+              "Введите пароль в новой вкладке. Эту вкладку пока оставьте открытой.",
+            );
+            try {
+              notify(await openSite());
+            } catch (e) {
+              notify(message(e));
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          {waiting ? "Ждём подтверждения…" : "Перенести на сайт"}
+        </button>
+      </div>
+    </div>
+  );
+}
 async function saveCopy() {
   download("ЛогоМаркет-" + today() + ".backup.json", await backup());
 }
@@ -774,85 +789,90 @@ export function Settings({
         </button>
         {!offline && (
           <>
-            <h3>Перенос и восстановление</h3>
-            <small>
-              Данные хранятся только в этом браузере. Для открытия копии
-              потребуется пароль, действовавший при её создании.
-            </small>
-            <SaveCopy />
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                wait(true);
-                warn("");
-                select(undefined);
-                try {
-                  const text = await (f.get("file") as File).text();
-                  const data =
-                    local && f.has("old")
-                      ? legacyBackup(text)
-                      : (await unseal(text, String(f.get("password")))).state;
-                  select(data);
-                } catch (e) {
-                  warn(message(e));
-                } finally {
-                  wait(false);
-                }
-              }}
-              onChange={() => {
-                select(undefined);
-                warn("");
-              }}
-            >
-              <label>
-                Восстановить из файла
-                <input type="file" name="file" accept=".json" required />
-              </label>
-              {local && (
-                <label className="row">
-                  <input type="checkbox" name="old" />
-                  Старая копия без пароля
-                </label>
-              )}
-              <label>
-                Пароль копии
-                <input name="password" type="password" autoComplete="off" />
-              </label>
-              <button disabled={busy || loading}>Проверить копию</button>
-            </form>
-            {error && <p role="alert">{error}</p>}
-            {copy && (
-              <>
-                <p>
-                  Профилей сейчас · {db.students.length}. В файле ·{" "}
-                  {copy.students.length}. Все данные в этом браузере будут
-                  заменены. Сначала сохранится копия. Пароль кабинета останется
-                  прежним.
-                </p>
-                <button
-                  className="danger"
-                  disabled={busy || loading}
-                  onClick={async () => {
+            <details>
+              <summary>Резервная копия и восстановление</summary>
+              <div className="stack">
+                <small>
+                  Данные хранятся только в этом браузере. Для открытия копии
+                  потребуется пароль, действовавший при её создании.
+                </small>
+                <SaveCopy />
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
                     wait(true);
                     warn("");
+                    select(undefined);
                     try {
-                      await saveCopy();
-                      await send(
-                        { op: "restore", student: undefined, data: copy },
-                        "Копия восстановлена",
-                      );
+                      const text = await (f.get("file") as File).text();
+                      const data =
+                        local && f.has("old")
+                          ? legacyBackup(text)
+                          : (await unseal(text, String(f.get("password"))))
+                              .state;
+                      select(data);
                     } catch (e) {
                       warn(message(e));
                     } finally {
                       wait(false);
                     }
                   }}
+                  onChange={() => {
+                    select(undefined);
+                    warn("");
+                  }}
                 >
-                  Подтвердить замену
-                </button>
-              </>
-            )}
+                  <label>
+                    Восстановить из файла
+                    <input type="file" name="file" accept=".json" required />
+                  </label>
+                  {local && (
+                    <label className="row">
+                      <input type="checkbox" name="old" />
+                      Старая копия без пароля
+                    </label>
+                  )}
+                  <label>
+                    Пароль копии
+                    <input name="password" type="password" autoComplete="off" />
+                  </label>
+                  <button disabled={busy || loading}>Проверить копию</button>
+                </form>
+                {error && <p role="alert">{error}</p>}
+                {copy && (
+                  <>
+                    <p>
+                      Профилей сейчас · {db.students.length}. В файле ·{" "}
+                      {copy.students.length}. Все данные в этом браузере будут
+                      заменены. Сначала сохранится копия. Пароль кабинета
+                      останется прежним.
+                    </p>
+                    <button
+                      className="danger"
+                      disabled={busy || loading}
+                      onClick={async () => {
+                        wait(true);
+                        warn("");
+                        try {
+                          await saveCopy();
+                          await send(
+                            { op: "restore", student: undefined, data: copy },
+                            "Копия восстановлена",
+                          );
+                        } catch (e) {
+                          warn(message(e));
+                        } finally {
+                          wait(false);
+                        }
+                      }}
+                    >
+                      Подтвердить замену
+                    </button>
+                  </>
+                )}
+              </div>
+            </details>
           </>
         )}
         <button disabled={busy || loading} onClick={lock}>

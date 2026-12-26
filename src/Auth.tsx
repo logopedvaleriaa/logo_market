@@ -2,22 +2,24 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   initialize,
   inspect,
-  legacyBackup,
   local,
   offline,
   unlock,
   message,
 } from "./connection";
+import { receiveFromComputer } from "./move";
 import { minPasswordLength } from "./vault";
 import { Art, Brand } from "./common";
 import { transferData } from "./transfer";
 import { type State } from "./model";
 export function Auth({ children }: { children: ReactNode }) {
   const [step, stage] = useState<
-    "loading" | "unlock" | "import" | "create" | "ok"
+    "loading" | "unlock" | "start" | "receiving" | "create" | "ok"
   >(offline ? "ok" : "loading");
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
+  const [incoming, receive] = useState<{ data: string; port: MessagePort }>();
+  const [existing, showExisting] = useState(false);
   const [source, show] = useState<State>();
   const [ids, set] = useState(new Set<string>());
   function load(data: State) {
@@ -38,7 +40,23 @@ export function Auth({ children }: { children: ReactNode }) {
     inspect()
       .then(({ exists, old }) => {
         if (old) load(old);
-        stage(exists ? "unlock" : local ? "create" : "import");
+        const moving = receiveFromComputer(
+          exists,
+          (data, port) => {
+            receive({ data, port });
+            stage("unlock");
+          },
+          () => {
+            warn(
+              "Не удалось связаться с компьютером. Повторите перенос из локального кабинета.",
+            );
+            stage("start");
+          },
+        );
+        showExisting(moving && exists);
+        stage(
+          exists ? "unlock" : local ? "create" : moving ? "receiving" : "start",
+        );
       })
       .catch((e) => warn(message(e)));
     const restore = (event: PageTransitionEvent) => {
@@ -58,12 +76,33 @@ export function Auth({ children }: { children: ReactNode }) {
             {
               create: "Защитить кабинет",
               unlock: "Вход для логопеда",
-              import: "Открыть кабинет",
+              start: "Первый вход",
+              receiving: "Переносим кабинет…",
               loading: error ? "Сохранение недоступно" : "Проверяем хранилище…",
             }[step]
           }
         </h2>
-        {step === "loading" ? (
+        {step === "start" ? (
+          <div className="stack">
+            <p>
+              Откройте ЛогоМаркет на компьютере, где вы проводили занятия. В
+              кабинете логопеда нажмите «Перенести на сайт».
+            </p>
+            <button
+              className="primary"
+              onClick={() => location.assign("http://127.0.0.1:5173/#admin")}
+            >
+              Открыть на компьютере
+            </button>
+            <small>
+              Для первого входа запустите локальную версию в этом браузере. В
+              следующий раз понадобится только пароль.
+            </small>
+            {error && <p role="alert">{error}</p>}
+          </div>
+        ) : step === "receiving" ? (
+          <p>Оставьте обе вкладки открытыми.</p>
+        ) : step === "loading" ? (
           error && (
             <>
               <p role="alert">{error}</p>
@@ -88,9 +127,12 @@ export function Auth({ children }: { children: ReactNode }) {
                     password,
                     source ? transferData(source, ids) : undefined,
                   );
-                } else if (step === "import")
-                  await initialize(password, undefined, f.get("file") as File);
-                else await unlock(password);
+                } else if (incoming) {
+                  await initialize(password, undefined, incoming.data);
+                  incoming.port.postMessage("saved");
+                  incoming.port.close();
+                  receive(undefined);
+                } else await unlock(password);
                 show(undefined);
                 stage("ok");
               } catch (e) {
@@ -133,41 +175,19 @@ export function Auth({ children }: { children: ReactNode }) {
                     <small>Исходная копия останется в браузере.</small>
                   </fieldset>
                 )}
-                <details>
-                  <summary>Выбрать старую копию JSON</summary>
-                  <input
-                    type="file"
-                    name="legacy"
-                    accept=".json"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      wait(true);
-                      try {
-                        load(legacyBackup(await file.text()));
-                        warn("");
-                      } catch {
-                        e.target.value = "";
-                        warn("Проверьте файл ЛогоМаркета");
-                      } finally {
-                        wait(false);
-                      }
-                    }}
-                  />
-                </details>
               </>
             )}
-            {step === "import" && (
-              <>
-                <p>
-                  На этом устройстве выберите защищённую копию из настроек
-                  ЛогоМаркета. Файл откроется в браузере.
-                </p>
-                <label>
-                  Файл кабинета
-                  <input name="file" type="file" required accept=".json" />
-                </label>
-              </>
+            {incoming && (
+              <p>
+                Для завершения переноса введите пароль, который вы задали на
+                компьютере.
+              </p>
+            )}
+            {existing && (
+              <p>
+                На сайте уже есть кабинет. Данные не заменены. Введите пароль от
+                кабинета на сайте.
+              </p>
             )}
             <label>
               {create ? "Придумайте пароль" : "Пароль кабинета"}
@@ -198,24 +218,8 @@ export function Auth({ children }: { children: ReactNode }) {
             <button className="primary" disabled={busy}>
               {busy ? "Открываем…" : create ? "Сохранить кабинет" : "Войти"}
             </button>
-            <small>
-              Автосохранение в этом браузере. Для переноса на другое устройство
-              скачайте свежую копию.
-            </small>
+            <small>Прогресс сохраняется в этом браузере.</small>
           </form>
-        )}
-        {local && (step === "create" || step === "import") && (
-          <>
-            <button
-              disabled={busy}
-              onClick={() => {
-                warn("");
-                stage(create ? "import" : "create");
-              }}
-            >
-              {create ? "Открыть защищённую копию" : "Вернуться к созданию"}
-            </button>
-          </>
         )}
         {local && step !== "loading" && (
           <button

@@ -62,16 +62,20 @@ export function legacyBackup(text: string) {
   );
   return readProgress(obj.data);
 }
-export function initialize(password: string, source?: State, file?: File) {
+export function initialize(
+  password: string,
+  source?: State,
+  encrypted?: string,
+) {
   return locked(async () => {
     const current = await readFile();
     check(!current, "Кабинет уже создан в другой вкладке. Обновите страницу.");
     let data: string, credentials: Secret;
-    if (file) {
-      data = await file.text();
+    if (encrypted) {
+      data = encrypted;
       credentials = (await unseal(data, password)).secret;
     } else {
-      check(local, "Для первого входа выберите защищённую копию");
+      check(local, "Начните перенос из кабинета на компьютере");
       credentials = await derive(password);
       data = await seal(source ? readProgress(source) : fresh(), credentials);
     }
@@ -83,7 +87,7 @@ export function initialize(password: string, source?: State, file?: File) {
 export async function unlock(password: string) {
   await locked(async () => {
     const current = await readFile();
-    check(current, "Файл кабинета не найден. Обновите страницу.");
+    check(current, "Кабинет не найден. Обновите страницу.");
     secret = (await unseal(current, password)).secret;
   });
 }

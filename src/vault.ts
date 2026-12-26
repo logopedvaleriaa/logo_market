@@ -73,6 +73,6 @@ export async function unseal(file: string, credential: Secret | string) {
       state: readProgress(JSON.parse(new TextDecoder().decode(plain))),
     };
   } catch {
-    throw Error("Проверьте пароль и файл ЛогоМаркета. Данные не изменены.");
+    throw Error("Проверьте пароль кабинета. Данные не изменены.");
   }
 }

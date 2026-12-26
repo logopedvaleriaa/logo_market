@@ -21,7 +21,17 @@ for (const origin of [local, site])
     const req = route.request();
     if (req.method() !== "GET") errors.push(req.method());
     const url = req.url().replace(origin, preview);
-    await route.fulfill({ response: await context.request.get(url) });
+    const response = await context.request.get(url);
+    // Keep the simulated Pages origin unique, including in WebKit's persistent storage.
+    if (url.endsWith(".js"))
+      return route.fulfill({
+        response,
+        body: (await response.text()).replaceAll(
+          "https://logopedvaleriaa.github.io/logo_market/",
+          site,
+        ),
+      });
+    await route.fulfill({ response });
   });
 const click = (page, text) =>
   page.getByRole("button", { name: text, exact: true }).first().click();
@@ -75,13 +85,21 @@ try {
   await page.getByText("Кабинет логопеда", { exact: true }).first().waitFor();
   assert.equal(await page.getByText("Миша", { exact: true }).count(), 0);
   await page.getByText("Проверка", { exact: true }).first().waitFor();
-  const file = await download(page);
-  assert(!file.buffer.toString().includes("Проверка"));
-  assert(!file.buffer.toString().includes(password));
-  console.log("Прежний профиль найден, Миша исключён, копия зашифрована");
-  page = await context.newPage();
-  await page.goto(site + "#admin");
-  await page.getByText("Открыть кабинет").waitFor();
+  const source = page;
+  const landing = await context.newPage();
+  await landing.goto(site + "#admin");
+  await landing.getByText("Первый вход").waitFor();
+  assert.equal(await landing.locator("input[type=file]").count(), 0);
+  await landing.close();
+  async function move() {
+    const popup = source.waitForEvent("popup");
+    await click(source, "Перенести на сайт");
+    return popup;
+  }
+  page = await move();
+  await page.getByText(/Для завершения переноса/).waitFor();
+  assert.equal(await page.locator("input[type=file]").count(), 0);
+  assert.equal(page.url(), site + "#admin");
   assert.equal(await page.getByText("Проверка", { exact: true }).count(), 0);
   assert.equal(await page.getByText("Попробовать с Мишей").count(), 0);
   for (const width of [320, 390, 768, 1280]) {
@@ -95,7 +113,7 @@ try {
   }
   if (process.env.LM_PREVIEW)
     await page.screenshot({ path: process.env.LM_PREVIEW });
-  await page.locator("input[type=file]").setInputFiles(file);
+
   await fill(page, password + "no");
   await click(page, "Войти");
   await page.getByText(/Проверьте пароль/).waitFor();
@@ -103,16 +121,32 @@ try {
   await click(page, "Войти");
   await page.getByText("Проверка", { exact: true }).first().click();
   assert.match(await page.locator(".stats").innerText(), /42 LC/);
+  await source.getByText(/Продолжайте занятия на сайте/).waitFor();
+  console.log(
+    "Прежний профиль найден, Миша исключён, перенос без файлов прошёл",
+  );
+  await page.locator('button[title="Настройки"]').first().click();
+  await page.locator("dialog summary").click();
+  const file = await download(page);
+  assert(!file.buffer.toString().includes("Проверка"));
+  assert(!file.buffer.toString().includes(password));
+  await click(page, "Закрыть");
   await click(page, "Начислить");
   await click(page, "+3 LC");
   await click(page.locator("dialog[open]"), "Начислить");
   await page.locator("dialog[open]").waitFor({ state: "hidden" });
+  const repeat = await move();
+  await repeat.getByText(/Данные не заменены/).waitFor();
+  await source.getByText(/Его данные сохранены/).waitFor();
+  await repeat.close();
+  console.log("Повторный перенос не заменил новый баланс");
   await page.reload();
   await page.getByText("Вход для логопеда").waitFor();
   await fill(page);
   await click(page, "Войти");
   assert.match(await page.locator(".stats").innerText(), /45 LC/);
   await page.locator('button[title="Настройки"]').first().click();
+  await page.locator("dialog summary").click();
   await page.locator("dialog input[type=file]").setInputFiles(file);
   await fill(page);
   await click(page, "Проверить копию");
