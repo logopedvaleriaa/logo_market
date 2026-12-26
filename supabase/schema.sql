@@ -234,6 +234,10 @@ begin
  if st.archived and op not in ('archive','delete','student','pin','deliver') then raise exception 'Сначала восстановите профиль из архива'; end if;
  end if;
  case op
+ when 'migrate' then
+ if rev<>1 or exists(select from students) then raise exception 'Перенос возможен только в новую пустую базу'; end if;
+ perform lm.restore(f);
+ if not exists(select from students) then raise exception 'Выберите учеников для переноса'; end if;
  when 'seed','restore' then
  if op='seed' and rev<>0 then raise exception 'База уже настроена'; end if;
  perform lm.restore(f);

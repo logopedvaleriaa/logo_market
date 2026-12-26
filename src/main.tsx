@@ -269,7 +269,7 @@ function Workspace({ db, update }: { db: State; update: (s: State) => void }) {
             ? "Новая медаль · " + award.name
             : text,
       );
-      if (op === "restore" || op === "delete") go("admin");
+      if (["restore", "migrate", "delete"].includes(op)) go("admin");
       return result;
     } catch (e) {
       fail(message(e));

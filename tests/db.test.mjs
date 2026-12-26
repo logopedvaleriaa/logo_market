@@ -3,6 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { seed } from "../src/model.ts";
+import { transferData } from "../src/transfer.ts";
+// SQL snapshots don't guarantee the order of rows within each table.
+function ordered(snapshot) {
+  return Object.fromEntries(
+    Object.entries(snapshot).map(([key, rows]) => [
+      key,
+      Array.isArray(rows)
+        ? rows.map((row) => JSON.stringify(row)).sort()
+        : rows,
+    ]),
+  );
+}
 test("База, права и покупки", async () => {
   const db = new PGlite();
   try {
@@ -257,6 +269,11 @@ test("База, права и покупки", async () => {
       /не найден/,
     );
     await send("resize", { student: other, id: copies[0].id, amount: 160 });
+    const subset = transferData(state, new Set([student]));
+    assert.deepEqual(
+      ordered(subset),
+      ordered({ ...before, revision: state.revision }),
+    );
     assert.equal(
       state.inventory.find((row) => row.id === copies[1].id).scale_pct,
       100,
@@ -273,6 +290,36 @@ test("База, права и покупки", async () => {
     );
     await send("restore", { data: before, student: undefined });
     assert.equal(state.students[0].id, student);
+    await assert.rejects(
+      send("migrate", { student: undefined, data: subset }),
+      /пустую базу/,
+    );
+    // Simulate a second installation after its first authenticated read.
+    await db.exec(
+      "reset role; update lm.control set revision=0; set role authenticated",
+    );
+    state = await run({
+      op: "seed",
+      revision: 0,
+      request: crypto.randomUUID(),
+      data: seed(),
+    });
+    const migrate = {
+      op: "migrate",
+      request: crypto.randomUUID(),
+      revision: state.revision,
+      data: subset,
+    };
+    await assert.rejects(run({ ...migrate, data: { ...subset, wallets: [] } }));
+    assert.deepEqual(await run({ op: "read" }), state);
+    const migrated = await run(migrate);
+    assert.deepEqual(ordered(migrated), ordered({ ...subset, revision: 2 }));
+    assert.deepEqual(await run(migrate), migrated);
+    await assert.rejects(
+      run({ ...migrate, revision: 2, request: crypto.randomUUID() }),
+      /пустую базу/,
+    );
+    assert.deepEqual(await run({ op: "read" }), migrated);
   } finally {
     await db.close();
   }

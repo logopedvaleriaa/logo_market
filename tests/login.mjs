@@ -7,7 +7,7 @@ import { join } from "node:path";
 const outDir = await mkdtemp(join(tmpdir(), "lm-login-"));
 process.env.VITE_SUPABASE_URL = "https://invalid-example.supabase.co";
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_sample";
-const config = { logLevel: "error", build: { outDir }, base: "/LogoMarket/" };
+const config = { logLevel: "error", build: { outDir }, base: "/logo_market/" };
 await build(config);
 const server = await preview({
   ...config,
@@ -24,7 +24,7 @@ try {
     requests.push(new URL(route.request().url()).pathname);
     return route.abort();
   });
-  await page.goto("http://127.0.0.1:4198/LogoMarket/#admin");
+  await page.goto("http://127.0.0.1:4198/logo_market/#admin");
   await page.getByText("Вход для логопеда").waitFor();
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(tmpdir(), "lm-login.png") });

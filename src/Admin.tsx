@@ -27,6 +27,7 @@ import {
 } from "./common";
 import { colors, kinds, type Student, type State } from "./model";
 import { offline, client } from "./connection";
+import { transferData } from "./transfer";
 import { Lines } from "./Bank";
 export function Admin() {
   const { db, show, go, send } = useApp();
@@ -701,7 +702,9 @@ export function Settings({
   muted: boolean;
   reduce: () => void;
 }) {
-  const { db, send, reduced } = useApp();
+  const { db, send, reduced, busy } = useApp();
+  const canTransfer = !offline && db.revision === 1 && db.students.length === 0;
+  const [selected, choose] = useState<Set<string>>();
   const [fileError, setFileError] = useState(false);
   const [backup, select] = useState<State>();
   const save = () =>
@@ -722,23 +725,52 @@ export function Settings({
         </small>
         <button onClick={save}>Скачать JSON</button>
         <label>
-          Восстановить из JSON
+          {canTransfer
+            ? "Перенести с компьютера или восстановить из JSON"
+            : "Восстановить из JSON"}
           <input
             type="file"
             accept=".json"
             onChange={async (e) => {
               const file = e.target.files?.[0];
               select(undefined);
+              choose(undefined);
               setFileError(false);
               if (!file) return;
               try {
                 const parsed = JSON.parse(await file.text());
+                const transfer = canTransfer && parsed.mode === "demo";
                 if (
-                  parsed.mode !== (offline ? "demo" : "live") ||
+                  (!transfer && parsed.mode !== (offline ? "demo" : "live")) ||
                   parsed.data.version !== 1 ||
-                  !Array.isArray(parsed.data.students)
+                  Object.entries(db).some(
+                    ([key, value]) =>
+                      Array.isArray(value) && !Array.isArray(parsed.data[key]),
+                  )
                 )
                   throw Error();
+                if (transfer) {
+                  const source: State = parsed.data;
+                  if (
+                    !source.students.length ||
+                    source.students.some(
+                      (s) =>
+                        typeof s.id !== "string" || typeof s.name !== "string",
+                    )
+                  )
+                    throw Error();
+                  const ids = new Set(
+                    source.students
+                      .filter(
+                        (s) =>
+                          s.note !==
+                          "Вымышленный профиль для знакомства с ЛогоМаркетом.",
+                      )
+                      .map((s) => s.id),
+                  );
+                  transferData(source, ids);
+                  choose(ids);
+                }
                 select(parsed.data);
               } catch {
                 setFileError(true);
@@ -747,7 +779,50 @@ export function Settings({
           />
         </label>
         {fileError && <p role="alert">Проверьте файл и режим базы</p>}
-        {backup && (
+        {backup && selected && canTransfer && (
+          <>
+            <h3>Перенос в закрытый кабинет</h3>
+            <small>
+              Проверьте список и исключите тестовые профили. Вместе с прогрессом
+              перенесутся заметки, архив, ассортимент и настройки магазина из
+              файла. Копия на компьютере сохранится.
+            </small>
+            {backup.students.map((s) => (
+              <label className="row" key={s.id}>
+                <input
+                  type="checkbox"
+                  checked={selected.has(s.id)}
+                  onChange={(e) => {
+                    const ids = new Set(selected);
+                    if (e.target.checked) ids.add(s.id);
+                    else ids.delete(s.id);
+                    choose(ids);
+                  }}
+                />
+                {s.name}
+                {s.archived ? " · архив" : ""} ·{" "}
+                {backup.wallets.find((w) => w.student === s.id)?.balance} LC
+              </label>
+            ))}
+            <button
+              className="primary"
+              disabled={busy || !selected.size}
+              onClick={() =>
+                send(
+                  {
+                    op: "migrate",
+                    student: undefined,
+                    data: transferData(backup, selected),
+                  },
+                  "Прогресс перенесён",
+                )
+              }
+            >
+              Перенести профили · {selected.size}
+            </button>
+          </>
+        )}
+        {backup && !selected && (
           <>
             <p>
               Заменить все данные? Профилей в копии · {backup.students.length}.
