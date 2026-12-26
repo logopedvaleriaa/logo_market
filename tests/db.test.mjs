@@ -301,3 +301,10 @@ test("Защита копии и неверный пароль", async () => {
   obj.data = (obj.data.startsWith("A") ? "B" : "A") + obj.data.slice(1);
   await assert.rejects(unseal(JSON.stringify(obj), secret));
 });
+test("Минимальная длина пароля кабинета", async () => {
+  const password = crypto.randomUUID().slice(0, 8);
+  await assert.rejects(derive(password.slice(0, 7)), /8 символов/);
+  const state = fresh();
+  const file = await seal(state, await derive(password));
+  assert.deepEqual((await unseal(file, password)).state, state);
+});

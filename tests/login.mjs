@@ -11,7 +11,7 @@ const preview = process.env.APP_URL || "http://127.0.0.1:4173/";
 const local =
   "http://127.0.0.1:" + (15000 + Math.floor(Math.random() * 35000)) + "/";
 const site = "https://" + crypto.randomUUID() + ".test/logo_market/";
-const password = crypto.randomUUID();
+const password = crypto.randomUUID().slice(0, 8);
 const errors = [];
 
 context.setDefaultTimeout(7500);

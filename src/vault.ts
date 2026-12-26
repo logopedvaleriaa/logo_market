@@ -1,5 +1,6 @@
 import { check, readProgress } from "./check.ts";
 import { type State } from "./model.ts";
+export const minPasswordLength = 8;
 export type Secret = { salt: Uint8Array<ArrayBuffer>; key: CryptoKey };
 const random = (size: number) => crypto.getRandomValues(new Uint8Array(size));
 const text = new TextEncoder();
@@ -16,7 +17,10 @@ export async function derive(
   password: string,
   salt = random(16),
 ): Promise<Secret> {
-  check(password.length >= 12, "Используйте не меньше 12 символов");
+  check(
+    password.length >= minPasswordLength,
+    `Используйте не меньше ${minPasswordLength} символов`,
+  );
   const raw = await crypto.subtle.importKey(
     "raw",
     text.encode(password),

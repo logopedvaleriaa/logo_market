@@ -8,6 +8,7 @@ import {
   unlock,
   message,
 } from "./connection";
+import { minPasswordLength } from "./vault";
 import { Art, Brand } from "./common";
 import { transferData } from "./transfer";
 import { type State } from "./model";
@@ -174,9 +175,11 @@ export function Auth({ children }: { children: ReactNode }) {
                 name="password"
                 type="password"
                 autoComplete={create ? "new-password" : "current-password"}
-                minLength={12}
+                minLength={minPasswordLength}
                 required
-                placeholder={create ? "Не меньше 12 символов" : undefined}
+                placeholder={
+                  create ? `Не меньше ${minPasswordLength} символов` : undefined
+                }
               />
             </label>
             {create && (
@@ -186,7 +189,7 @@ export function Auth({ children }: { children: ReactNode }) {
                   name="repeat"
                   type="password"
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={minPasswordLength}
                   required
                 />
               </label>
